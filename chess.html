@@ -1,0 +1,2915 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Шахматный Клуб — Боты, Тренер и Анализ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+  :root {
+    --bg: #24221f;
+    --panel: #312e2b;
+    --panel-2: #2a2724;
+    --card: #3b3733;
+    --border: #4a4540;
+    --text: #f5f3ef;
+    --muted: #b5afa6;
+    --green: #81b64c;
+    --green-dark: #5d8a32;
+    --blue: #38a3f1;
+    --blue-dark: #1f74b5;
+    --orange: #f59e0b;
+    --orange-dark: #b46d04;
+    --red: #e5484d;
+    --red-dark: #a6282c;
+    --purple: #9b5de5;
+    --purple-dark: #6d32b8;
+    --sq-light: #eeeed2;
+    --sq-dark: #769656;
+    --sq-sel: rgba(255, 238, 60, 0.58);
+    --sq-last: rgba(246, 246, 105, 0.48);
+  }
+
+  * { box-sizing: border-box; user-select: none; }
+
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top, #35312c 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-toon {
+    font-family: 'Fredoka', 'Nunito', sans-serif;
+    letter-spacing: 0.3px;
+  }
+
+  /* Мультяшные 3D кнопки */
+  .btn {
+    font-family: 'Fredoka', 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 16px;
+    border: none;
+    border-radius: 14px;
+    padding: 11px 18px;
+    color: #fff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.22);
+    position: relative;
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.07); }
+  .btn:active:not(:disabled) { transform: translateY(3px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-green { background: var(--green); box-shadow: 0 5px 0 var(--green-dark); }
+  .btn-green:active:not(:disabled) { box-shadow: 0 2px 0 var(--green-dark); }
+
+  .btn-blue { background: var(--blue); box-shadow: 0 5px 0 var(--blue-dark); }
+  .btn-blue:active:not(:disabled) { box-shadow: 0 2px 0 var(--blue-dark); }
+
+  .btn-orange { background: var(--orange); box-shadow: 0 5px 0 var(--orange-dark); }
+  .btn-orange:active:not(:disabled) { box-shadow: 0 2px 0 var(--orange-dark); }
+
+  .btn-red { background: var(--red); box-shadow: 0 5px 0 var(--red-dark); }
+  .btn-red:active:not(:disabled) { box-shadow: 0 2px 0 var(--red-dark); }
+
+  .btn-purple { background: var(--purple); box-shadow: 0 5px 0 var(--purple-dark); }
+  .btn-purple:active:not(:disabled) { box-shadow: 0 2px 0 var(--purple-dark); }
+
+  .btn-gray { background: #524d47; box-shadow: 0 5px 0 #383430; }
+  .btn-gray:active:not(:disabled) { box-shadow: 0 2px 0 #383430; }
+
+  .btn-sm { padding: 7px 12px; font-size: 14px; border-radius: 11px; }
+
+  /* Навигация */
+  header {
+    background: var(--panel-2);
+    border-bottom: 3px solid #1b1917;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 23px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .logo-badge {
+    background: var(--green);
+    box-shadow: 0 4px 0 var(--green-dark);
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+  }
+
+  .nav-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .nav-tab {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    background: var(--card);
+    color: var(--muted);
+    border: 2px solid transparent;
+    border-radius: 12px;
+    padding: 8px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .nav-tab:hover { color: #fff; background: #47433e; }
+  .nav-tab.active {
+    background: var(--green);
+    color: #fff;
+    box-shadow: 0 4px 0 var(--green-dark);
+  }
+
+  .engine-pill {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+  }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    display: inline-block;
+    background: #f59e0b;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .dot.ok { background: #4ade80; color: #4ade80; }
+  .dot.cdn { background: #38bdf8; color: #38bdf8; }
+  .dot.err { background: #f87171; color: #f87171; }
+
+  /* Контейнер экранов */
+  main {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 18px 16px 40px;
+  }
+  .screen { display: none; }
+  .screen.active { display: block; animation: popIn 0.2s ease; }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Лобби ботов и тренеров */
+  .hero-banner {
+    background: linear-gradient(135deg, #3e3a35 0%, #2e2b28 100%);
+    border: 3px solid var(--border);
+    border-radius: 22px;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    box-shadow: 0 8px 0 rgba(0,0,0,0.28);
+  }
+
+  .setup-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 18px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+  }
+  .setup-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  select {
+    background: var(--card);
+    color: #fff;
+    border: 2px solid var(--border);
+    border-radius: 11px;
+    padding: 7px 12px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+    outline: none;
+  }
+  select:focus { border-color: var(--green); }
+
+  .bot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 16px;
+  }
+  .bot-card {
+    background: var(--panel);
+    border: 3px solid var(--border);
+    border-radius: 20px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 7px 0 #1f1d1a;
+    transition: transform 0.14s, border-color 0.14s;
+    position: relative;
+    overflow: hidden;
+  }
+  .bot-card:hover { transform: translateY(-4px); border-color: var(--green); }
+  .bot-card.special { border-color: #f59e0b; background: linear-gradient(180deg, #3c362e 0%, #312e2b 100%); }
+
+  .bot-top { display: flex; align-items: center; gap: 12px; }
+  .bot-avatar {
+    width: 62px; height: 62px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    font-size: 34px;
+    border: 3px solid rgba(255,255,255,0.16);
+    box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .bot-name { font-family: 'Fredoka', sans-serif; font-size: 20px; font-weight: 700; }
+  .bot-elo {
+    display: inline-block;
+    background: #23211e;
+    color: #ffd166;
+    font-weight: 900;
+    font-size: 13px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    margin-top: 3px;
+  }
+  .bot-elo.hidden-elo { background: #4a2c6b; color: #e9d5ff; }
+  .bot-style-tag {
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #93c5fd;
+    letter-spacing: 0.5px;
+  }
+  .bot-desc { font-size: 14px; color: var(--muted); line-height: 1.38; flex: 1; }
+
+  /* Игровая арена + Анализ */
+  .arena {
+    display: grid;
+    grid-template-columns: auto minmax(320px, 410px);
+    gap: 20px;
+    align-items: start;
+    justify-content: center;
+  }
+  @media (max-width: 980px) {
+    .arena { grid-template-columns: 1fr; justify-items: center; }
+    .side-panel { width: 100%; max-width: 580px; }
+  }
+
+  .board-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .board-row-wrap {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  /* Шкала оценки слева */
+  .eval-wrap {
+    width: 34px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #2b2926;
+    border: 3px solid #1b1917;
+    position: relative;
+    display: none;
+    flex-direction: column;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.3);
+  }
+  .eval-wrap.visible { display: flex; }
+  .eval-black {
+    background: #2c2926;
+    width: 100%;
+    transition: height 0.45s cubic-bezier(.22,1,.36,1);
+    height: 50%;
+  }
+  .eval-white {
+    background: #f4f2ed;
+    width: 100%;
+    flex: 1;
+  }
+  .eval-text {
+    position: absolute;
+    left: 0; right: 0;
+    text-align: center;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 1px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .eval-text.top { top: 2px; color: #f4f2ed; }
+  .eval-text.bottom { bottom: 2px; color: #24221f; }
+
+  /* Доска */
+  .board-shell {
+    position: relative;
+    width: min(76vw, 560px);
+    height: min(76vw, 560px);
+    border-radius: 16px;
+    overflow: hidden;
+    border: 5px solid #1b1917;
+    box-shadow: 0 12px 0 rgba(0,0,0,0.35);
+    transition: transform 0.6s cubic-bezier(.68,-0.55,.27,1.55);
+  }
+  .board-shell.table-flipped {
+    transform: rotate(180deg) scale(0.92) skewX(6deg);
+    filter: hue-rotate(30deg);
+  }
+
+  .board-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .sq.light { background: var(--sq-light); }
+  .sq.dark { background: var(--sq-dark); }
+  .sq.last-move::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: var(--sq-last);
+    pointer-events: none;
+  }
+  .sq.selected::after {
+    content: "";
+    position: absolute; inset: 0;
+    background: var(--sq-sel);
+    pointer-events: none;
+  }
+  .sq.in-check {
+    background: radial-gradient(circle, #ff4d4d 0%, #c9182b 75%) !important;
+  }
+
+  .coord {
+    position: absolute;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+    z-index: 2;
+    opacity: 0.8;
+  }
+  .coord-rank { top: 2px; left: 4px; }
+  .coord-file { bottom: 2px; right: 4px; }
+  .sq.light .coord { color: var(--sq-dark); }
+  .sq.dark .coord { color: var(--sq-light); }
+
+  .piece-img {
+    width: 88%;
+    height: 88%;
+    z-index: 3;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 2px rgba(0,0,0,0.28));
+    transition: transform 0.12s ease;
+  }
+  .sq:hover .piece-img { transform: scale(1.05); }
+
+  /* Подсказки ходов */
+  .hint-dot {
+    width: 30%;
+    height: 30%;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.22);
+    z-index: 4;
+    pointer-events: none;
+  }
+  .hint-ring {
+    position: absolute;
+    inset: 6%;
+    border-radius: 50%;
+    border: 6px solid rgba(0, 0, 0, 0.24);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  /* Бейдж классификации прямо на клетке */
+  .move-badge-sq {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    color: #fff;
+    border: 2px solid #fff;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.45);
+    z-index: 12;
+    pointer-events: none;
+    animation: badgePop 0.28s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes badgePop {
+    from { transform: scale(0); }
+    to { transform: scale(1); }
+  }
+
+  /* SVG слой стрелок */
+  #arrowSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 9;
+  }
+
+  /* Плашка игрока сверху/снизу доски */
+  .player-bar {
+    width: 100%;
+    max-width: 604px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .player-info { display: flex; align-items: center; gap: 10px; }
+  .p-ava {
+    width: 42px; height: 42px;
+    border-radius: 12px;
+    background: var(--card);
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    border: 2px solid var(--border);
+  }
+  .p-name { font-family: 'Fredoka', sans-serif; font-size: 17px; font-weight: 700; }
+  .p-sub { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .clock {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    background: #1e1c1a;
+    padding: 6px 14px;
+    border-radius: 11px;
+    min-width: 82px;
+    text-align: center;
+    border: 2px solid #3c3833;
+  }
+  .clock.active-turn { background: #f5f3ef; color: #1e1c1a; border-color: var(--green); }
+  .clock.low { background: var(--red); color: #fff; }
+
+  /* Правая панель */
+  .side-panel {
+    background: var(--panel);
+    border: 3px solid var(--border);
+    border-radius: 22px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 8px 0 #1c1a18;
+  }
+
+  /* Облачко речи бота / тренера */
+  .speech-box {
+    background: #fff;
+    color: #24221f;
+    border-radius: 18px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    box-shadow: 0 5px 0 #cfc8bc;
+    position: relative;
+  }
+  .speech-ava {
+    font-size: 30px;
+    background: #f0ece3;
+    width: 48px; height: 48px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .speech-title {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .speech-text {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    margin-top: 3px;
+    color: #3a3632;
+  }
+
+  .class-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  /* Список ходов */
+  .moves-box {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    height: 195px;
+    overflow-y: auto;
+    padding: 8px;
+    font-size: 14px;
+  }
+  .move-row {
+    display: grid;
+    grid-template-columns: 36px 1fr 1fr;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 8px;
+    align-items: center;
+  }
+  .move-row:nth-child(even) { background: rgba(255,255,255,0.03); }
+  .move-num { color: var(--muted); font-weight: 800; font-size: 13px; }
+  .move-cell {
+    padding: 4px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .move-cell:hover { background: #44403b; }
+  .move-cell.active { background: var(--green); color: #fff; }
+  .mini-tag {
+    font-size: 11px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 6px;
+    color: #fff;
+  }
+
+  .controls-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .controls-row .btn { flex: 1; min-width: 90px; }
+
+  /* Анализ статистика */
+  .accuracy-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .acc-card {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 10px;
+    text-align: center;
+  }
+  .acc-val {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--green);
+  }
+  .acc-sub { font-size: 12px; color: var(--muted); font-weight: 800; }
+
+  .summary-table {
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 10px;
+    max-height: 220px;
+    overflow-y: auto;
+    font-size: 13px;
+  }
+  .sum-row {
+    display: grid;
+    grid-template-columns: 1fr 38px 38px;
+    align-items: center;
+    padding: 4px 2px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    font-weight: 800;
+  }
+  .sum-row:last-child { border-bottom: none; }
+  .sum-label { display: flex; align-items: center; gap: 7px; }
+  .sum-icon {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  #evalChart {
+    width: 100%;
+    height: 76px;
+    background: var(--panel-2);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    display: block;
+  }
+
+  /* Архив партий */
+  .archive-list {
+    display: grid;
+    gap: 12px;
+  }
+  .archive-item {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 18px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    box-shadow: 0 5px 0 #1c1a18;
+  }
+  .res-pill {
+    font-family: 'Fredoka', sans-serif;
+    padding: 5px 12px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .res-win { background: var(--green); color: #fff; }
+  .res-loss { background: var(--red); color: #fff; }
+  .res-draw { background: #6b655e; color: #fff; }
+
+  /* Модалки */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 16px;
+    backdrop-filter: blur(3px);
+  }
+  .modal-bg.open { display: flex; }
+  .modal-box {
+    background: var(--panel);
+    border: 4px solid var(--border);
+    border-radius: 24px;
+    padding: 22px;
+    max-width: 460px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 12px 0 #171513;
+    animation: badgePop 0.22s ease;
+  }
+  .promo-choices {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .promo-btn {
+    width: 72px; height: 72px;
+    border-radius: 16px;
+    background: var(--card);
+    border: 3px solid var(--border);
+    cursor: pointer;
+    padding: 8px;
+  }
+  .promo-btn:hover { border-color: var(--green); transform: scale(1.08); }
+
+  /* Тосты ачивок */
+  #toastWrap {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .toast {
+    background: #23211e;
+    border: 3px solid var(--orange);
+    border-radius: 16px;
+    padding: 11px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    animation: slideIn 0.3s cubic-bezier(.34,1.56,.64,1);
+    max-width: 320px;
+  }
+  @keyframes slideIn {
+    from { transform: translateX(120%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 12px;
+    background: #1f1d1b;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 2px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--green), #a3e635);
+    transition: width 0.2s;
+  }
+
+  /* Справочник ходов */
+  .legend-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .legend-card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-badge">♞</div>
+    <span>ЧёЗаШахматы</span>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('bots')">🤖 Боты</button>
+    <button class="nav-tab" onclick="switchTab('coach')">🎓 Тренер</button>
+    <button class="nav-tab" onclick="switchTab('play')">⚔️ Доска</button>
+    <button class="nav-tab" onclick="switchTab('archive')">📚 Архив (<span id="archiveCount">0</span>)</button>
+    <button class="nav-tab" onclick="switchTab('legend')">✨ Ходы Chess.com</button>
+  </div>
+
+  <div class="engine-pill" onclick="openEngineInfo()" title="Нажми для деталей по Stockfish 19">
+    <span class="dot" id="engineDot"></span>
+    <span id="engineStatus">Запуск Stockfish...</span>
+  </div>
+</header>
+
+<main>
+  <!-- 1. ВЫБОР БОТОВ -->
+  <section id="screen-bots" class="screen active">
+    <div class="hero-banner">
+      <div>
+        <h2 style="margin:0 0 4px;">Выбери соперника и разнеси доску! 🔥</h2>
+        <div style="color:var(--muted); font-weight:700; font-size:14px;">
+          Все боты работают на настоящем движке Stockfish (с настройкой силы и стиля).
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-purple btn-sm" onclick="showRandomFact()">🎲 Шахматная мудрость</button>
+      </div>
+    </div>
+
+    <div class="setup-bar">
+      <div class="setup-group">
+        <span>Цвет:</span>
+        <select id="optColor">
+          <option value="w">⚪ Белые</option>
+          <option value="b">⚫ Чёрные</option>
+          <option value="r">🎲 Случайный</option>
+        </select>
+      </div>
+      <div class="setup-group">
+        <span>Время:</span>
+        <select id="optTime">
+          <option value="0">♾️ Без часов</option>
+          <option value="180">⚡ 3 мин (Блиц)</option>
+          <option value="300">🔥 5 мин</option>
+          <option value="600">⏳ 10 мин (Рапид)</option>
+        </select>
+      </div>
+      <div class="setup-group">
+        <span>Тема доски:</span>
+        <select id="optTheme" onchange="applyTheme(this.value)">
+          <option value="classic">🌿 Классика Chess.com</option>
+          <option value="pyshma">🎣 Река Пышма</option>
+          <option value="wood">🪵 Дубовая доска</option>
+          <option value="neon">⚡ Киберпанк</option>
+        </select>
+      </div>
+      <div class="setup-group">
+        <span>Прикол-режим:</span>
+        <select id="optVariant">
+          <option value="standard">♟️ Классика</option>
+          <option value="noqueens">👑 Без ферзей</option>
+          <option value="horde">⚔️ Армия пешек (белые)</option>
+          <option value="knights">🐴 Кони против слонов</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="bot-grid" id="botGrid"></div>
+  </section>
+
+  <!-- 2. РЕЖИМ ТРЕНЕРА -->
+  <section id="screen-coach" class="screen">
+    <div class="hero-banner">
+      <div>
+        <h2 style="margin:0 0 4px;">Режим с Тренером 🎓</h2>
+        <div style="color:var(--muted); font-weight:700; font-size:14px;">
+          Тренер анализирует каждый твой ход в реальном времени, рисует стрелки, объясняет ошибки и даёт переходить!
+        </div>
+      </div>
+    </div>
+    <div class="bot-grid" id="coachGrid"></div>
+  </section>
+
+  <!-- 3. ИГРОВАЯ ДОСКА И АНАЛИЗ -->
+  <section id="screen-play" class="screen">
+    <div class="arena">
+      <!-- Левая колонка: доска + шкала -->
+      <div class="board-stage">
+        <div class="player-bar">
+          <div class="player-info">
+            <div class="p-ava" id="topAva">🤖</div>
+            <div>
+              <div class="p-name" id="topName">Соперник</div>
+              <div class="p-sub" id="topSub">Готов к игре</div>
+            </div>
+          </div>
+          <div class="clock" id="topClock">∞</div>
+        </div>
+
+        <div class="board-row-wrap">
+          <div class="eval-wrap" id="evalWrap">
+            <div class="eval-text top" id="evalTop"></div>
+            <div class="eval-black" id="evalBlack"></div>
+            <div class="eval-white"></div>
+            <div class="eval-text bottom" id="evalBottom">0.0</div>
+          </div>
+
+          <div class="board-shell" id="boardShell">
+            <div class="board-grid" id="boardGrid"></div>
+            <svg id="arrowSvg" viewBox="0 0 800 800"></svg>
+          </div>
+        </div>
+
+        <div class="player-bar">
+          <div class="player-info">
+            <div class="p-ava" id="botAva">😎</div>
+            <div>
+              <div class="p-name" id="botName">Ты (Игрок)</div>
+              <div class="p-sub" id="botSub">Белые</div>
+            </div>
+          </div>
+          <div class="clock" id="botClock">∞</div>
+        </div>
+      </div>
+
+      <!-- Правая колонка: чат, ходы, анализ -->
+      <div class="side-panel">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="font-toon" id="modeBadge" style="font-size:18px; color:#ffd166;">⚔️ Партия</span>
+          <span id="openingLabel" style="font-size:12px; font-weight:800; color:var(--muted); text-align:right;">Начальная позиция</span>
+        </div>
+
+        <!-- Облачко реплик / комментариев -->
+        <div class="speech-box">
+          <div class="speech-ava" id="speechAva">🤖</div>
+          <div style="flex:1;">
+            <div class="speech-title" id="speechTitle">Готовы играть!</div>
+            <div class="speech-text" id="speechText">Выбери бота во вкладке «Боты» или сделай первый ход на доске.</div>
+          </div>
+        </div>
+
+        <!-- Блок анализа (показывается в режиме анализа) -->
+        <div id="analysisBox" style="display:none; flex-direction:column; gap:10px;">
+          <div id="analysisProgressWrap" style="display:none;">
+            <div style="font-size:13px; font-weight:800; margin-bottom:4px;" id="analysisProgressText">Stockfish жуёт позицию...</div>
+            <div class="progress-bar"><div class="progress-fill" id="analysisProgressFill"></div></div>
+          </div>
+
+          <canvas id="evalChart" width="380" height="76"></canvas>
+
+          <div class="accuracy-grid">
+            <div class="acc-card">
+              <div class="acc-sub">⚪ Точность Белых</div>
+              <div class="acc-val" id="accWhite">—</div>
+              <div class="acc-sub" id="eloWhite">ЭЛО игры: —</div>
+            </div>
+            <div class="acc-card">
+              <div class="acc-sub">⚫ Точность Чёрных</div>
+              <div class="acc-val" id="accBlack">—</div>
+              <div class="acc-sub" id="eloBlack">ЭЛО игры: —</div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-gray btn-sm" style="flex:1;" onclick="stepAnalysis(0)">⏮</button>
+            <button class="btn btn-gray btn-sm" style="flex:1;" onclick="stepAnalysis(reviewIdx - 1)">◀</button>
+            <button class="btn btn-gray btn-sm" style="flex:1;" onclick="stepAnalysis(reviewIdx + 1)">▶</button>
+            <button class="btn btn-gray btn-sm" style="flex:1;" onclick="stepAnalysis(reviewData.fens.length - 1)">⏭</button>
+          </div>
+
+          <div class="summary-table" id="summaryTable"></div>
+        </div>
+
+        <!-- Список ходов -->
+        <div class="moves-box" id="movesBox"></div>
+
+        <!-- Кнопки управления игрой -->
+        <div id="playControls" style="display:flex; flex-direction:column; gap:8px;">
+          <div class="controls-row">
+            <button class="btn btn-blue btn-sm" id="btnHint" onclick="askHint()">💡 Подсказка</button>
+            <button class="btn btn-orange btn-sm" id="btnUndo" onclick="undoMove()">↩️ Отмена</button>
+            <button class="btn btn-gray btn-sm" onclick="flipBoardView()">🔄 Повернуть</button>
+          </div>
+          <div class="controls-row">
+            <button class="btn btn-green btn-sm" id="btnAnalyzeNow" onclick="finishAndAnalyze()">🔍 В анализ</button>
+            <button class="btn btn-red btn-sm" onclick="resignGame()">🏳️ Сдаться</button>
+            <button class="btn btn-purple btn-sm" onclick="flipTableRage()" title="В тильте? Переверни стол!">🤬 Стол!</button>
+          </div>
+        </div>
+
+        <!-- Кнопки выхода из анализа -->
+        <div id="analysisControls" style="display:none; flex-direction:column; gap:8px;">
+          <div class="controls-row">
+            <button class="btn btn-green btn-sm" onclick="reanalyzeDeep()">🧠 Глубокий анализ</button>
+            <button class="btn btn-blue btn-sm" onclick="flipBoardView()">🔄 Доска</button>
+            <button class="btn btn-gray btn-sm" onclick="switchTab('bots')">🏠 В лобби</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. АРХИВ ПАРТИЙ -->
+  <section id="screen-archive" class="screen">
+    <div class="hero-banner">
+      <div>
+        <h2 style="margin:0 0 4px;">Архив сыгранных партий 📚</h2>
+        <div style="color:var(--muted); font-weight:700; font-size:14px;">
+          Каждая сыгранная партия сохраняется здесь. Жми «Анализ» и разбирай ходы со шкалой!
+        </div>
+      </div>
+      <button class="btn btn-red btn-sm" onclick="clearArchive()">🗑️ Очистить архив</button>
+    </div>
+    <div class="archive-list" id="archiveList"></div>
+  </section>
+
+  <!-- 5. СПРАВОЧНИК ХОДОВ -->
+  <section id="screen-legend" class="screen">
+    <div class="hero-banner">
+      <div>
+        <h2 style="margin:0 0 4px;">Классификация ходов как на Chess.com ✨</h2>
+        <div style="color:var(--muted); font-weight:700; font-size:14px;">
+          Полный набор, включая новинку декабря 2026 — фиолетовый «Хитрый ход (Tricky)»!
+        </div>
+      </div>
+    </div>
+    <div class="legend-grid" id="legendGrid"></div>
+  </section>
+</main>
+
+<!-- Модалка окончания партии -->
+<div class="modal-bg" id="gameOverModal">
+  <div class="modal-box">
+    <div style="font-size:54px;" id="goEmoji">🏆</div>
+    <h2 id="goTitle" style="margin:8px 0 4px;">Партия окончена!</h2>
+    <p id="goDesc" style="color:var(--muted); font-weight:700; margin:0 0 18px;"></p>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn btn-green" onclick="openLastGameAnalysis()">🔍 Анализировать партию (Game Review)</button>
+      <button class="btn btn-blue" onclick="rematchGame()">🔄 Реванш</button>
+      <button class="btn btn-gray" onclick="closeModal('gameOverModal'); switchTab('bots');">🏠 Выбрать другого бота</button>
+    </div>
+  </div>
+</div>
+
+<!-- Модалка превращения пешки -->
+<div class="modal-bg" id="promoModal">
+  <div class="modal-box">
+    <h2 style="margin:0;">В кого превратим пешку? 👑</h2>
+    <div class="promo-choices" id="promoChoices"></div>
+  </div>
+</div>
+
+<!-- Модалка движка -->
+<div class="modal-bg" id="engineModal">
+  <div class="modal-box" style="text-align:left;">
+    <h2 style="margin:0 0 8px;">⚙️ Статус Stockfish</h2>
+    <p id="engineModalText" style="font-size:14px; color:var(--muted); font-weight:700; line-height:1.45;"></p>
+    <div style="background:#1e1c1a; padding:10px 12px; border-radius:12px; font-family:monospace; font-size:12px; color:#a3e635; margin:10px 0; overflow-x:auto;">
+      Положи рядом index.html, stockfish-19.js и stockfish-19.wasm<br>
+      и запусти локальный сервер с COOP/COEP заголовками.
+    </div>
+    <button class="btn btn-green" style="width:100%;" onclick="closeModal('engineModal')">Понял, погнали!</button>
+  </div>
+</div>
+
+<div id="toastWrap"></div>
+
+<script>
+/* =========================================================
+   1. SVG ФИГУРЫ (ЧЁТКИЕ И КРАСИВЫЕ, КАК НА CHESS.COM)
+========================================================= */
+const PIECE_SVGS = {
+  wK: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#1b1917" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" stroke-linejoin="miter"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#fff" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="#fff"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0"/></g></svg>`,
+  wQ: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="#fff" stroke="#1b1917" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z" stroke-linecap="butt"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" stroke-linecap="butt"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none"/></g></svg>`,
+  wR: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="#fff" stroke="#1b1917" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5" stroke-linecap="butt"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none" stroke-linejoin="miter"/></g></svg>`,
+  wB: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#1b1917" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g fill="#fff" stroke-linecap="butt"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke-linejoin="miter"/></g></svg>`,
+  wN: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#1b1917" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="#fff"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3" fill="#fff"/><circle cx="9.5" cy="25.5" r=".75" fill="#1b1917"/><ellipse cx="15" cy="15.5" rx=".75" ry="1.5" transform="rotate(30 15 15.5)" fill="#1b1917"/></g></svg>`,
+  wP: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#1b1917" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  bK: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6" stroke-linejoin="miter"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#2c2a29" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="#2c2a29"/><path d="M20 8h5" stroke-linejoin="miter"/><path d="M32 29.5s8.5-4 6.03-9.65C34.15 14 25 18 22.5 24.5l.01 2.1-.01-2.1C20 18 9.906 14 6.997 19.85c-2.497 5.65 4.853 9 4.853 9M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0" stroke="#ececec"/></g></svg>`,
+  bQ: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="#2c2a29" stroke="#111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5 9 26z" stroke-linecap="butt"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z" stroke-linecap="butt"/><path d="M11 38.5a35 35 1 0 0 23 0M11 29a35 35 1 0 1 23 0M12.5 31.5h20M11.5 34.5a35 35 1 0 0 22 0" fill="none" stroke="#ececec"/></g></svg>`,
+  bR: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="#2c2a29" stroke="#111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12.5 32l1.5-2.5h17l1.5 2.5h-20zM12 36v-4h21v4H12z" stroke-linecap="butt"/><path d="M14 29.5v-13h17v13H14z" stroke-linecap="butt" stroke-linejoin="miter"/><path d="M14 16.5L11 14h23l-3 2.5H14zM11 14V9h4v2h5V9h5v2h5V9h4v5H11z" stroke-linecap="butt"/><path d="M12 35.5h21M13 31.5h19M14 29.5h17M14 16.5h17M11 14h23" fill="none" stroke="#ececec" stroke-width="1.1"/></g></svg>`,
+  bB: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g fill="#2c2a29" stroke-linecap="butt"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke="#ececec" stroke-linejoin="miter"/></g></svg>`,
+  bN: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#111" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="#2c2a29"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3" fill="#2c2a29"/><circle cx="9.5" cy="25.5" r=".75" fill="#ececec" stroke="#ececec"/><ellipse cx="15" cy="15.5" rx=".75" ry="1.5" transform="rotate(30 15 15.5)" fill="#ececec" stroke="#ececec"/><path d="M24.55 10.4l-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34-2.37-4.49-5.79-6.64-9.19-7.16l-.51-.1z" fill="#ececec" stroke="none"/></g></svg>`,
+  bP: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#2c2a29" stroke="#111" stroke-width="1.6" stroke-linecap="round"/></svg>`
+};
+const PIECE_URI = {};
+for (const k in PIECE_SVGS) {
+  PIECE_URI[k] = 'data:image/svg+xml;utf8,' + encodeURIComponent(PIECE_SVGS[k]);
+}
+
+/* =========================================================
+   2. КЛАССИФИКАЦИЯ ХОДОВ CHESS.COM (ВКЛЮЧАЯ TRICKY 2026)
+========================================================= */
+const MOVE_TYPES = {
+  brilliant: {
+    key: 'brilliant', name: 'Блестящий ход', sym: '!!', color: '#1baca6',
+    desc: 'Редкая жертва или тактика, которая сохраняет или улучшает позицию, когда движок изначально не ожидал такого решения.'
+  },
+  great: {
+    key: 'great', name: 'Великолепный ход', sym: '!', color: '#5c8bb0',
+    desc: 'Единственное сильное продолжение в критический момент, которое переворачивает или спасает партию.'
+  },
+  best: {
+    key: 'best', name: 'Лучший ход', sym: '★', color: '#81b64c',
+    desc: 'Сильнейший вариант по оценке движка в данной позиции.'
+  },
+  excellent: {
+    key: 'excellent', name: 'Отличный ход', sym: '👍', color: '#96bc4b',
+    desc: 'Сильное продолжение, близкое к первому выбору движка (часто не единственное хорошее).'
+  },
+  good: {
+    key: 'good', name: 'Хороший ход', sym: '✓', color: '#8fa876',
+    desc: 'Рабочий ход без серьёзных проблем, но уступающий лучшим.'
+  },
+  book: {
+    key: 'book', name: 'Книга / Теория', sym: '📖', color: '#c79d63',
+    desc: 'Стандартный дебютный ход по базе теории.'
+  },
+  tricky: {
+    key: 'tricky', name: 'Хитрый ход (Tricky)', sym: '🎭', color: '#9b5de5',
+    desc: 'НОВИНКА Chess.com! Не идеальный ход по движку, но создаёт неожиданную тактическую угрозу или ловушку, против которой сопернику тяжело защищаться.'
+  },
+  inaccuracy: {
+    key: 'inaccuracy', name: 'Неточность', sym: '?!', color: '#f7c631',
+    desc: 'Мелкая уступка, которая чуть портит оценку, но обычно не ломает партию.'
+  },
+  mistake: {
+    key: 'mistake', name: 'Ошибка', sym: '?', color: '#e68a2e',
+    desc: 'Заметное ухудшение позиции, которым соперник может воспользоваться.'
+  },
+  miss: {
+    key: 'miss', name: 'Упущенный шанс', sym: '✕', color: '#ee6b5b',
+    desc: 'Был выигрышный тактический удар или наказание соперника, но шанс прошёл мимо.'
+  },
+  blunder: {
+    key: 'blunder', name: 'Зевок', sym: '??', color: '#ca3431',
+    desc: 'Грубый просчёт: потеря фигуры, упущенный мат или резкий разворот оценки партии.'
+  }
+};
+
+/* =========================================================
+   3. БОТЫ И ТРЕНЕРЫ
+========================================================= */
+const BOTS = [
+  {
+    id: 'sanya', name: 'Саня', ava: '🤪', bg: '#7c3aed',
+    hiddenElo: true, realElo: 400, special: true,
+    styleTag: 'Хаос и отвага', style: 'chaotic',
+    skill: 0, depth: 2, blunderRate: 0.58,
+    desc: 'Тот самый Саня. Рейтинг засекречен. Любит выводить ферзя на 2-м ходу и внезапно дарить ладьи.',
+    secretNote: '🕵️ СЕКРЕТНОЕ ДОСЬЕ: Настоящий ЭЛО Сани — ровно 400. Не говори ему, он думает, что играет как Карлсен!',
+    lines: {
+      start: ['Ну давай, ща покажу мастер-класс!', 'Погнали, я сегодня в потоке!', 'Ой, а белые снизу или сверху?'],
+      move: ['Ферзь пошёл гулять!', 'Ты этого точно не ожидал!', 'Опа, гениальный план (я сам не понял какой).', 'Короче, хожу сюда, красиво стоит.', 'А конь же буквой Г, да?'],
+      capture: ['Ам! Минус фигура!', 'Забираю, пригодится!', 'Сюдаааа!'],
+      blundered: ['Блин, я мискликнул, честно!', 'Да ладно, эта фигура мне всё равно мешала...', 'Так было задумано! (нет)'],
+      win: ['АХАХАХА Я ГРОССМЕЙСТЕР! Скринь быстрее!', 'Легчайшая для Сани!'],
+      loss: ['У тебя читы сто процентов!', 'Да у меня мышка лагала, го реванш!']
+    }
+  },
+  {
+    id: 'artem', name: 'Артём', ava: '⚛️', bg: '#0284c7',
+    hiddenElo: true, realElo: 1500, special: true,
+    styleTag: 'Квантовый стратег', style: 'tactical',
+    skill: 9, depth: 9, blunderRate: 0.05,
+    desc: 'Твой личный бот-двойник. Рейтинг скрыт, но внутри сидит плотная тактика, спокойный расчёт и минимум зевков.',
+    secretNote: '⚛️ СЕКРЕТНОЕ ДОСЬЕ: Настоящий ЭЛО Артёма — 1500! Считает на несколько ходов вперёд и наказывает за каждую халяву.',
+    lines: {
+      start: ['Посмотрим, кто лучше посчитает варианты.', 'Дебют по теории, потом тактика. Поехали!'],
+      move: ['Контроль центра решает.', 'Интересная позиция, просчитываю форсированные линии.', 'Ловушка поставлена, проверяй поля.', 'Спокойно улучшаю фигуры.'],
+      capture: ['Забираю материал. Позиция переходит в эндшпиль.', 'Не стоило оставлять это без защиты!'],
+      blundered: ['Окей, тут я чуть зевнул тактику, респект.', 'Хитрый ход, признаю.'],
+      win: ['Расчёт сошёлся до последнего хода. Хорошая партия!', 'ГГ! Загляни в анализ, там есть прикольный момент.'],
+      loss: ['Мощно сыграно! Ты пересчитал даже мой вариант.', 'Респект, отличная партия!']
+    }
+  },
+  {
+    id: 'boris', name: 'Боря-Новичок', ava: '🐣', bg: '#16a34a',
+    hiddenElo: false, realElo: 650,
+    styleTag: 'Осторожный', style: 'passive',
+    skill: 2, depth: 3, blunderRate: 0.36,
+    desc: 'Только вчера выучил, как делается рокировка. Отлично подходит для разминки и отработки матов.',
+    lines: {
+      start: ['Привет! Не бей сильно, я только учусь.'],
+      move: ['Надеюсь, тут ничего не висит...', 'Двину пешку, вроде безопасно.', 'Ой, а это шах?'],
+      capture: ['Ура, я съел фигуру!'],
+      blundered: ['Ой-ой, кажется я проглядел...'],
+      win: ['Ничего себе, я выиграл?!'],
+      loss: ['Классный мат! Надо потренироваться ещё.']
+    }
+  },
+  {
+    id: 'vika', name: 'Вика-Берсерк', ava: '🔥', bg: '#ea580c',
+    hiddenElo: false, realElo: 1100,
+    styleTag: 'Бешеная атака', style: 'aggressive',
+    skill: 6, depth: 6, blunderRate: 0.16,
+    desc: 'Ненавидит защиту, обожает жертвы, шахи и атаку на твоего короля с первых ходов.',
+    lines: {
+      start: ['Готовь короля, я иду в атаку! 🔥'],
+      move: ['Вперёд, в прорыв!', 'Защита для слабаков!', 'Давлю на твой фланг!'],
+      capture: ['Бам! Лови размен!'],
+      blundered: ['Ой, увлеклась атакой...'],
+      win: ['Атака прошла идеально!'],
+      loss: ['Ладно, ты отбился... В следующий раз не спасёшься!']
+    }
+  },
+  {
+    id: 'valera', name: 'Дед Валера', ava: '🧔', bg: '#92400e',
+    hiddenElo: false, realElo: 1850,
+    styleTag: 'Железный позиционщик', style: 'positional',
+    skill: 13, depth: 11, blunderRate: 0.02,
+    desc: '40 лет играет в парке на лавочке. Не зевает, душит в эндшпиле и пьёт чай из термоса.',
+    lines: {
+      start: ['Садись, внучок, сейчас партийку раскидаем.'],
+      move: ['Тише едешь — дальше будешь.', 'Слабые поля у тебя, ох слабые...', 'В эндшпиле я тебя додавлю.'],
+      capture: ['Спасибо за пешку, в эндшпиле пригодится.'],
+      blundered: ['Хм, неплохо подловил старика!'],
+      win: ['Опыт не пропьёшь!'],
+      loss: ['Молодёжь нынче сильная пошла, снимаю шляпу!']
+    }
+  },
+  {
+    id: 'max', name: 'GM Макс', ava: '🕶️', bg: '#1d4ed8',
+    hiddenElo: false, realElo: 2400,
+    styleTag: 'Гроссмейстер', style: 'gm',
+    skill: 17, depth: 13, blunderRate: 0,
+    desc: 'Играет жёстко, точно и без жалости. Ошибки наказывает мгновенно.',
+    lines: {
+      start: ['Посмотрим твою подготовку.'],
+      move: ['Твоя структура трещит.', 'Инициатива у меня.', 'Форсированный перевес.'],
+      capture: ['Закономерный итог.'],
+      blundered: ['Интересный ресурс.'],
+      win: ['Техничная реализация.'],
+      loss: ['Впечатляющая игра. Ты точно не движок?']
+    }
+  },
+  {
+    id: 'god', name: 'Стокфиш-Бог', ava: '🤖', bg: '#b91c1c',
+    hiddenElo: false, realElo: 3200,
+    styleTag: 'Полная мощь движка', style: 'god',
+    skill: 20, depth: 15, blunderRate: 0,
+    desc: 'Чистый Stockfish без ограничений. Выжить больше 30 ходов — уже подвиг.',
+    lines: {
+      start: ['Инициализация. Шансы человека: 0.01%.'],
+      move: ['Оптимальная ветка найдена.', 'Мат приближается.', 'Позиция решена.'],
+      capture: ['Материал оптимизирован.'],
+      blundered: ['Аномалия расчёта.'],
+      win: ['Логичный финал.'],
+      loss: ['КРИТИЧЕСКАЯ ОШИБКА. ЧЕЛОВЕК ПОБЕДИЛ.']
+    }
+  }
+];
+
+const COACHES = [
+  {
+    id: 'coach1', name: 'Тренер Миша (Лвл 1)', ava: '🧑‍🏫', bg: '#16a34a',
+    realElo: 850, skill: 3, depth: 5, blunderRate: 0.28,
+    coachLevel: 1, maxUndo: 99, autoArrowOnBlunder: true,
+    styleTag: 'Добрый наставник',
+    desc: 'Мягкий уровень (850 ЭЛО). Безлимитные отмены ходов, сразу подсвечивает зевки и подсказывает лучшую стрелку!'
+  },
+  {
+    id: 'coach2', name: 'Тренер Елена (Лвл 2)', ava: '👩‍🏫', bg: '#0284c7',
+    realElo: 1450, skill: 9, depth: 9, blunderRate: 0.06,
+    coachLevel: 2, maxUndo: 3, autoArrowOnBlunder: false,
+    styleTag: 'Клубный разбор',
+    desc: 'Средний уровень (1450 ЭЛО). Разбирает каждый ход с бейджами Chess.com, 3 отмены хода за партию, подсказки по кнопке.'
+  },
+  {
+    id: 'coach3', name: 'Гроссмейстер Борис (Лвл 3)', ava: '🧐', bg: '#7c2d12',
+    realElo: 2100, skill: 15, depth: 12, blunderRate: 0.01,
+    coachLevel: 3, maxUndo: 1, autoArrowOnBlunder: false,
+    styleTag: 'Жёсткий спарринг',
+    desc: 'Профи-уровень (2100 ЭЛО). Всего 1 отмена, строгие комментарии и честная тренировка на высокий рейтинг.'
+  }
+];
+
+/* =========================================================
+   4. БАЗА ДЕБЮТОВ (ДЛЯ КЛАССИФИКАЦИИ «КНИГА / ТЕОРИЯ»)
+========================================================= */
+const OPENING_BOOK = {
+  'e4': 'Королевская пешка',
+  'e4 e5': 'Открытый дебют',
+  'e4 e5 Nf3': 'Дебют королевского коня',
+  'e4 e5 Nf3 Nc6': 'Дебют королевского коня',
+  'e4 e5 Nf3 Nc6 Bc4': 'Итальянская партия',
+  'e4 e5 Nf3 Nc6 Bc4 Bc5': 'Итальянская партия (Тишайшая)',
+  'e4 e5 Nf3 Nc6 Bc4 Nf6': 'Защита двух коней',
+  'e4 e5 Nf3 Nc6 Bb5': 'Испанская партия (Руй Лопес)',
+  'e4 e5 Nf3 Nc6 Bb5 a6': 'Испанская партия (Защита Морфи)',
+  'e4 e5 Nf3 Nc6 d4': 'Шотландская партия',
+  'e4 e5 Nf3 Nf6': 'Русская партия (Петрова)',
+  'e4 e5 f4': 'Королевский гамбит',
+  'e4 e5 Nc3': 'Венская партия',
+  'e4 c5': 'Сицилианская защита',
+  'e4 c5 Nf3': 'Сицилианская защита',
+  'e4 c5 Nf3 d6': 'Сицилианская (Найдорф/Дракон)',
+  'e4 c5 Nf3 Nc6': 'Сицилианская защита',
+  'e4 c5 Nf3 e6': 'Сицилианская защита',
+  'e4 e6': 'Французская защита',
+  'e4 e6 d4 d5': 'Французская защита',
+  'e4 c6': 'Защита Каро-Канн',
+  'e4 c6 d4 d5': 'Защита Каро-Канн',
+  'e4 d5': 'Скандинавская защита',
+  'e4 d5 exd5 Qxd5': 'Скандинавская защита',
+  'e4 Nf6': 'Защита Алехина',
+  'd4': 'Дебют ферзевой пешки',
+  'd4 d5': 'Закрытый дебют',
+  'd4 d5 c4': 'Ферзевый гамбит',
+  'd4 d5 c4 e6': 'Отказанный ферзевый гамбит',
+  'd4 d5 c4 c6': 'Славянская защита',
+  'd4 d5 c4 dxc4': 'Принятый ферзевый гамбит',
+  'd4 d5 Bf4': 'Лондонская система',
+  'd4 Nf6': 'Индийская защита',
+  'd4 Nf6 c4 g6': 'Староиндийская защита',
+  'd4 Nf6 c4 e6': 'Защита Нимцовича / Новоиндийская',
+  'd4 Nf6 Bf4': 'Лондонская система',
+  'c4': 'Английское начало',
+  'Nf3': 'Дебют Рети'
+};
+
+const VARIANTS_FEN = {
+  standard: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+  noqueens: 'rnb1kbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB1KBNR w KQkq - 0 1',
+  horde: 'rnbqkbnr/pppppppp/8/8/4PP2/PPPPPPPP/PPPPPPPP/3QK3 w kq - 0 1',
+  knights: '1n1qk1n1/pppppppp/8/8/8/8/PPPPPPPP/1B1QK1B1 w - - 0 1'
+};
+
+/* =========================================================
+   5. ЗВУКИ (WEB AUDIO API — БЕЗ ВНЕШНИХ ФАЙЛОВ)
+========================================================= */
+const AudioFX = {
+  ctx: null,
+  init() {
+    if (!this.ctx) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (C) this.ctx = new C();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  beep(freq, dur, type = 'triangle', vol = 0.14, slideTo = null) {
+    try {
+      this.init();
+      if (!this.ctx) return;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, this.ctx.currentTime);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + dur);
+      g.gain.setValueAtTime(vol, this.ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(); o.stop(this.ctx.currentTime + dur);
+    } catch {}
+  },
+  move() { this.beep(260, 0.08, 'triangle', 0.18, 130); },
+  capture() { this.beep(190, 0.12, 'sawtooth', 0.16, 75); },
+  check() { this.beep(620, 0.14, 'square', 0.11, 440); },
+  brilliant() {
+    this.beep(523, 0.12, 'triangle', 0.15);
+    setTimeout(() => this.beep(659, 0.12, 'triangle', 0.15), 90);
+    setTimeout(() => this.beep(784, 0.22, 'triangle', 0.18), 180);
+  },
+  blunder() {
+    this.beep(240, 0.18, 'sawtooth', 0.12, 190);
+    setTimeout(() => this.beep(175, 0.28, 'sawtooth', 0.12, 120), 170);
+  },
+  win() {
+    [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.beep(f, 0.18, 'triangle', 0.15), i * 110));
+  }
+};
+
+/* =========================================================
+   6. STOCKFISH ENGINE MANAGER
+   Приоритет 1: локальный ./stockfish-19.js (твой файл!)
+   Приоритет 2: настоящий Stockfish UCI с CDN (Blob Worker)
+   Приоритет 3: аварийный оффлайн-мини-движок (если нет сети)
+========================================================= */
+class EngineManager {
+  constructor() {
+    this.worker = null;
+    this.mode = 'init'; // 'local19' | 'cdn' | 'fallback'
+    this.ready = false;
+    this.queue = Promise.resolve();
+    this.listeners = [];
+  }
+
+  async init() {
+    setEngineUI('loading', 'Запуск Stockfish 19...');
+    // 1) Пробуем локальный stockfish-19.js
+    const localOk = await this.tryLocalStockfish19();
+    if (localOk) {
+      this.mode = 'local19';
+      this.ready = true;
+      setEngineUI('ok', 'Stockfish 19 (Твой локальный)');
+      return;
+    }
+
+    // 2) Пробуем настоящий Stockfish.js UCI с CDN (не требует COOP/COEP!)
+    const cdnUrls = [
+      'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js',
+      'https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js'
+    ];
+    for (const url of cdnUrls) {
+      const ok = await this.tryCdnStockfish(url);
+      if (ok) {
+        this.mode = 'cdn';
+        this.ready = true;
+        setEngineUI('cdn', 'Stockfish UCI (Онлайн)');
+        return;
+      }
+    }
+
+    // 3) Крайний случай (если нет интернета и не запущен сервер)
+    this.mode = 'fallback';
+    this.ready = true;
+    setEngineUI('err', 'Оффлайн-резерв (нажми сюда)');
+  }
+
+  tryLocalStockfish19() {
+    return new Promise((resolve) => {
+      try {
+        if (location.protocol === 'file:') return resolve(false);
+        const w = new Worker('./stockfish-19.js');
+        let done = false;
+        const timer = setTimeout(() => {
+          if (!done) { done = true; try { w.terminate(); } catch {} resolve(false); }
+        }, 3200);
+
+        w.onerror = () => {
+          if (!done) { done = true; clearTimeout(timer); try { w.terminate(); } catch {} resolve(false); }
+        };
+        w.onmessage = (e) => {
+          const line = String(e.data || '');
+          if (line.includes('uciok') && !done) {
+            done = true; clearTimeout(timer);
+            this.attachWorker(w);
+            resolve(true);
+          }
+        };
+        w.postMessage('uci');
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  tryCdnStockfish(url) {
+    return new Promise(async (resolve) => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return resolve(false);
+        const code = await res.text();
+        const blob = new Blob([code], { type: 'application/javascript' });
+        const blobUrl = URL.createObjectURL(blob);
+        const w = new Worker(blobUrl);
+        let done = false;
+        const timer = setTimeout(() => {
+          if (!done) { done = true; try { w.terminate(); } catch {} resolve(false); }
+        }, 4500);
+
+        w.onerror = () => {
+          if (!done) { done = true; clearTimeout(timer); try { w.terminate(); } catch {} resolve(false); }
+        };
+        w.onmessage = (e) => {
+          const line = String(e.data || '');
+          if (line.includes('uciok') && !done) {
+            done = true; clearTimeout(timer);
+            this.attachWorker(w);
+            resolve(true);
+          }
+        };
+        w.postMessage('uci');
+      } catch {
+        resolve(false);
+      }
+    });
+  }
+
+  attachWorker(w) {
+    this.worker = w;
+    this.worker.onmessage = (e) => {
+      const line = String(e.data || '');
+      for (const fn of [...this.listeners]) fn(line);
+    };
+  }
+
+  send(cmd) {
+    if (this.worker) this.worker.postMessage(cmd);
+  }
+
+  // Последовательная очередь запросов к Stockfish
+  evaluate(fen, opts = {}) {
+    const task = () => this._runEval(fen, opts);
+    this.queue = this.queue.then(task, task);
+    return this.queue;
+  }
+
+  _runEval(fen, { depth = 10, multipv = 1, skill = 20, elo = null, movetime = null } = {}) {
+    if (!this.worker) {
+      return Promise.resolve(fallbackEvaluate(fen, multipv));
+    }
+
+    return new Promise((resolve) => {
+      const lines = {};
+      let bestMove = null;
+      const sideToMove = fen.split(' ')[1];
+
+      const onLine = (line) => {
+        if (line.startsWith('info ') && line.includes(' pv ') && line.includes(' score ')) {
+          const mpvMatch = line.match(/multipv (\d+)/);
+          const idx = mpvMatch ? parseInt(mpvMatch[1], 10) : 1;
+          const cpMatch = line.match(/score cp (-?\d+)/);
+          const mateMatch = line.match(/score mate (-?\d+)/);
+          const pvMatch = line.match(/ pv ([a-h][1-8][a-h][1-8][qrbn]?)/);
+          if (!pvMatch) return;
+
+          let cp = 0;
+          let mate = null;
+          if (mateMatch) {
+            mate = parseInt(mateMatch[1], 10);
+            cp = (mate > 0 ? 10000 - mate * 10 : -10000 - mate * 10);
+          } else if (cpMatch) {
+            cp = parseInt(cpMatch[1], 10);
+          }
+          // Нормализуем оценку с точки зрения БЕЛЫХ
+          const whiteCp = sideToMove === 'w' ? cp : -cp;
+          const whiteMate = mate === null ? null : (sideToMove === 'w' ? mate : -mate);
+
+          lines[idx] = { uci: pvMatch[1], whiteCp, whiteMate, rawCp: cp };
+        }
+
+        if (line.startsWith('bestmove ')) {
+          bestMove = line.split(' ')[1];
+          cleanup();
+          const sorted = Object.keys(lines).sort((a,b) => a - b).map(k => lines[k]);
+          if (sorted.length === 0 && bestMove && bestMove !== '(none)') {
+            sorted.push({ uci: bestMove, whiteCp: 0, whiteMate: null, rawCp: 0 });
+          }
+          resolve({ bestMove, lines: sorted });
+        }
+      };
+
+      const timer = setTimeout(() => {
+        this.send('stop');
+      }, 9000);
+
+      const cleanup = () => {
+        clearTimeout(timer);
+        this.listeners = this.listeners.filter(f => f !== onLine);
+      };
+
+      this.listeners.push(onLine);
+      this.send('stop');
+      this.send(`setoption name MultiPV value ${multipv}`);
+      this.send(`setoption name Skill Level value ${skill}`);
+      if (elo && elo >= 1320 && elo <= 3000) {
+        this.send('setoption name UCI_LimitStrength value true');
+        this.send(`setoption name UCI_Elo value ${elo}`);
+      } else {
+        this.send('setoption name UCI_LimitStrength value false');
+      }
+      this.send(`position fen ${fen}`);
+      this.send(movetime ? `go movetime ${movetime}` : `go depth ${depth}`);
+    });
+  }
+}
+
+// Аварийный мини-расчёт, только если вообще нет сети И не запущен локальный stockfish-19
+function fallbackEvaluate(fen, multipv = 1) {
+  const g = new Chess(fen);
+  const moves = g.moves({ verbose: true });
+  const vals = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+  const evalBoard = (chess) => {
+    if (chess.in_checkmate()) return chess.turn() === 'w' ? -9900 : 9900;
+    if (chess.in_draw()) return 0;
+    let s = 0;
+    for (const row of chess.board()) {
+      for (const p of row) {
+        if (!p) continue;
+        s += (p.color === 'w' ? 1 : -1) * vals[p.type];
+      }
+    }
+    return s;
+  };
+  const scored = moves.map(m => {
+    g.move(m);
+    const sc = evalBoard(g) + (Math.random() * 16 - 8);
+    g.undo();
+    return { uci: m.from + m.to + (m.promotion || ''), whiteCp: Math.round(sc), whiteMate: null };
+  });
+  const turn = g.turn();
+  scored.sort((a, b) => turn === 'w' ? b.whiteCp - a.whiteCp : a.whiteCp - b.whiteCp);
+  return {
+    bestMove: scored[0]?.uci || '(none)',
+    lines: scored.slice(0, Math.max(1, multipv))
+  };
+}
+
+const engine = new EngineManager();
+
+function setEngineUI(state, text) {
+  const dot = document.getElementById('engineDot');
+  dot.className = 'dot ' + (state === 'ok' ? 'ok' : state === 'cdn' ? 'cdn' : state === 'err' ? 'err' : '');
+  document.getElementById('engineStatus').textContent = text;
+}
+
+function openEngineInfo() {
+  const txt = {
+    local19: '✅ Подключён твой локальный stockfish-19.js! Работает на максимальной скорости прямо из твоей папки.',
+    cdn: '🌐 Сейчас работает настоящий Stockfish UCI из сети (CDN). Если хочешь именно свой stockfish-19.js, положи рядом stockfish-19.wasm и запусти папку через локальный сервер с COOP/COEP (браузер не пускает многопоточный WASM через file://).',
+    fallback: '⚠️ Нет интернета и локальный stockfish-19.js недоступен через file://. Сейчас включён аварийный режим. Запусти локальный сервер с stockfish-19.js + .wasm или подключи интернет!'
+  }[engine.mode] || 'Идёт инициализация движка...';
+  document.getElementById('engineModalText').textContent = txt;
+  document.getElementById('engineModal').classList.add('open');
+}
+
+/* =========================================================
+   7. СОСТОЯНИЕ ИГРЫ И АНАЛИЗА
+========================================================= */
+let chess = new Chess();
+let currentBot = BOTS[0];
+let isCoachMode = false;
+let playerColor = 'w';
+let boardFlipped = false;
+let selectedSq = null;
+let legalTargets = [];
+let gameActive = false;
+let botThinking = false;
+let pendingPromo = null;
+let undoLeft = 99;
+let liveBadges = {}; // { plyIndex: MOVE_TYPES[key] }
+let moveHistoryFens = [];
+let moveHistoryUci = [];
+let moveHistorySan = [];
+let arrows = []; // { from, to, color }
+let lastGameRecord = null;
+let clockInterval = null;
+let clocks = { w: 0, b: 0 };
+let secretClicks = {};
+let blunderStreak = 0;
+
+// Состояние анализа
+let inAnalysisMode = false;
+let reviewData = null; // { fens, sans, ucis, evals, classes, bestMoves, comments, accW, accB, eloW, eloB, summary, meta }
+let reviewIdx = 0;
+
+/* =========================================================
+   8. ИНИЦИАЛИЗАЦИЯ UI
+========================================================= */
+function initApp() {
+  renderBots();
+  renderCoaches();
+  renderLegend();
+  renderArchive();
+  buildBoardDOM();
+  engine.init();
+
+  window.addEventListener('keydown', (e) => {
+    if (!inAnalysisMode) return;
+    if (e.key === 'ArrowLeft') stepAnalysis(reviewIdx - 1);
+    if (e.key === 'ArrowRight') stepAnalysis(reviewIdx + 1);
+    if (e.key === 'Home') stepAnalysis(0);
+    if (e.key === 'End') stepAnalysis(reviewData.fens.length - 1);
+  });
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + tab).classList.add('active');
+  const idxMap = { bots: 0, coach: 1, play: 2, archive: 3, legend: 4 };
+  document.querySelectorAll('.nav-tab')[idxMap[tab]]?.classList.add('active');
+  if (tab === 'archive') renderArchive();
+}
+
+function applyTheme(theme) {
+  const root = document.documentElement;
+  const themes = {
+    classic: ['#eeeed2', '#769656'],
+    pyshma:  ['#e0f2fe', '#2b7a78'],
+    wood:    ['#f0d9b5', '#b58863'],
+    neon:    ['#d8f3dc', '#4c1d95']
+  };
+  const [l, d] = themes[theme] || themes.classic;
+  root.style.setProperty('--sq-light', l);
+  root.style.setProperty('--sq-dark', d);
+}
+
+function renderBots() {
+  const grid = document.getElementById('botGrid');
+  grid.innerHTML = BOTS.map(b => `
+    <div class="bot-card ${b.special ? 'special' : ''}">
+      <div class="bot-top">
+        <div class="bot-avatar" style="background:${b.bg};" onclick="clickSecretAvatar('${b.id}')" title="Кликни 5 раз для секрета">
+          ${b.ava}
+        </div>
+        <div>
+          <div class="bot-name">${b.name}</div>
+          <div class="bot-elo ${b.hiddenElo ? 'hidden-elo' : ''}">
+            ${b.hiddenElo ? 'ЭЛО: ??? (Скрыто)' : 'ЭЛО: ' + b.realElo}
+          </div>
+        </div>
+      </div>
+      <div class="bot-style-tag">⚡ Стиль: ${b.styleTag}</div>
+      <div class="bot-desc">${b.desc}</div>
+      <button class="btn btn-green" onclick="startBotGame('${b.id}')">⚔️ Играть</button>
+    </div>
+  `).join('');
+}
+
+function renderCoaches() {
+  const grid = document.getElementById('coachGrid');
+  grid.innerHTML = COACHES.map(c => `
+    <div class="bot-card">
+      <div class="bot-top">
+        <div class="bot-avatar" style="background:${c.bg};">${c.ava}</div>
+        <div>
+          <div class="bot-name">${c.name}</div>
+          <div class="bot-elo">ЭЛО: ${c.realElo}</div>
+        </div>
+      </div>
+      <div class="bot-style-tag">🎓 ${c.styleTag}</div>
+      <div class="bot-desc">${c.desc}</div>
+      <button class="btn btn-blue" onclick="startCoachGame('${c.id}')">🎓 Тренировка</button>
+    </div>
+  `).join('');
+}
+
+function renderLegend() {
+  const grid = document.getElementById('legendGrid');
+  grid.innerHTML = Object.values(MOVE_TYPES).map(t => `
+    <div class="legend-card">
+      <div class="sum-icon" style="background:${t.color}; width:36px; height:36px; font-size:16px;">${t.sym}</div>
+      <div>
+        <div class="font-toon" style="font-size:17px; color:${t.color};">${t.name}</div>
+        <div style="font-size:13px; color:var(--muted); font-weight:700; margin-top:3px;">${t.desc}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function clickSecretAvatar(id) {
+  const bot = BOTS.find(b => b.id === id);
+  if (!bot || !bot.secretNote) return;
+  secretClicks[id] = (secretClicks[id] || 0) + 1;
+  if (secretClicks[id] === 5) {
+    secretClicks[id] = 0;
+    showToast('🔓 Секрет раскрыт!', bot.secretNote);
+    AudioFX.brilliant();
+  }
+}
+
+function showRandomFact() {
+  const facts = [
+    '«Лучший способ проиграть — зевнуть ферзя и сказать, что это гамбит» — Саня (400 ЭЛО).',
+    'В декабре 2026 на Chess.com добавили фиолетовый Хитрый ход (Tricky) — не идеал по компу, но ловушка для соперника!',
+    'Конь на краю доски — позор на голову игрока. Хотя Сане пофиг.',
+    'Если зевнул ладью — сделай уверенное лицо, пусть соперник ищет подвох!',
+    'В шахматах больше возможных партий, чем атомов в наблюдаемой Вселенной.'
+  ];
+  showToast('🎲 Мудрость дня', facts[Math.floor(Math.random() * facts.length)]);
+}
+
+function showToast(title, text) {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<div><div class="font-toon" style="color:#ffd166; font-size:15px;">${title}</div><div style="font-size:13px; font-weight:700; color:#e5e0d8;">${text}</div></div>`;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; }, 3800);
+  setTimeout(() => el.remove(), 4200);
+}
+
+/* =========================================================
+   9. ЗАПУСК ПАРТИИ
+========================================================= */
+function startBotGame(botId) {
+  currentBot = BOTS.find(b => b.id === botId);
+  isCoachMode = false;
+  undoLeft = 99;
+  setupNewGame();
+}
+
+function startCoachGame(coachId) {
+  currentBot = COACHES.find(c => c.id === coachId);
+  isCoachMode = true;
+  undoLeft = currentBot.maxUndo;
+  setupNewGame();
+}
+
+function setupNewGame() {
+  inAnalysisMode = false;
+  reviewData = null;
+  document.getElementById('analysisBox').style.display = 'none';
+  document.getElementById('analysisControls').style.display = 'none';
+  document.getElementById('playControls').style.display = 'flex';
+  document.getElementById('evalWrap').classList.toggle('visible', isCoachMode);
+  document.getElementById('boardShell').classList.remove('table-flipped');
+
+  const colorOpt = document.getElementById('optColor').value;
+  playerColor = colorOpt === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : colorOpt;
+  boardFlipped = (playerColor === 'b');
+
+  const variant = document.getElementById('optVariant').value;
+  chess = new Chess(VARIANTS_FEN[variant] || VARIANTS_FEN.standard);
+
+  selectedSq = null;
+  legalTargets = [];
+  arrows = [];
+  liveBadges = {};
+  moveHistoryFens = [chess.fen()];
+  moveHistoryUci = [];
+  moveHistorySan = [];
+  gameActive = true;
+  botThinking = false;
+  blunderStreak = 0;
+
+  // Часы
+  clearInterval(clockInterval);
+  const secs = parseInt(document.getElementById('optTime').value, 10);
+  clocks = { w: secs, b: secs };
+  if (secs > 0) {
+    clockInterval = setInterval(tickClock, 1000);
+  }
+
+  document.getElementById('modeBadge').textContent = isCoachMode
+    ? `🎓 Тренировка • Лвл ${currentBot.coachLevel}`
+    : `⚔️ Против ${currentBot.name}`;
+  document.getElementById('btnHint').style.display = isCoachMode ? 'inline-flex' : 'inline-flex';
+  document.getElementById('btnUndo').textContent = isCoachMode ? `↩️ Отмена (${undoLeft})` : '↩️ Отмена';
+
+  updatePlayerBars();
+  updateEvalBar(0, null);
+  setSpeech(
+    currentBot.ava,
+    currentBot.name,
+    isCoachMode
+      ? 'Сделай ход! Я буду оценивать каждый шаг через Stockfish и подсказывать идеи.'
+      : pickLine(currentBot.lines?.start, 'Погнали играть!')
+  );
+
+  switchTab('play');
+  renderBoard();
+  renderMoveList();
+
+  if (chess.turn() !== playerColor) {
+    setTimeout(makeBotMove, 500);
+  }
+}
+
+function rematchGame() {
+  closeModal('gameOverModal');
+  setupNewGame();
+}
+
+function updatePlayerBars() {
+  const oppElo = currentBot.hiddenElo ? 'ЭЛО: ??? (Скрыто)' : `ЭЛО: ${currentBot.realElo}`;
+  const oppData = { ava: currentBot.ava, name: currentBot.name, sub: `${oppElo} • ${currentBot.styleTag}`, col: playerColor === 'w' ? 'b' : 'w' };
+  const meData  = { ava: '😎', name: 'Ты', sub: playerColor === 'w' ? 'Играешь Белыми' : 'Играешь Чёрными', col: playerColor };
+
+  const top = boardFlipped ? (playerColor === 'b' ? oppData : meData) : (playerColor === 'w' ? oppData : meData);
+  const bot = top === oppData ? meData : oppData;
+
+  document.getElementById('topAva').textContent = top.ava;
+  document.getElementById('topName').textContent = top.name;
+  document.getElementById('topSub').textContent = top.sub;
+  document.getElementById('botAva').textContent = bot.ava;
+  document.getElementById('botName').textContent = bot.name;
+  document.getElementById('botSub').textContent = bot.sub;
+  updateClocksUI(top.col, bot.col);
+}
+
+function tickClock() {
+  if (!gameActive) return;
+  const t = chess.turn();
+  clocks[t]--;
+  if (clocks[t] <= 0) {
+    clocks[t] = 0;
+    endGame(t === playerColor ? 'loss' : 'win', 'Время вышло! ⏰');
+  }
+  updatePlayerBars();
+}
+
+function fmtTime(sec) {
+  if (sec <= 0 && parseInt(document.getElementById('optTime').value, 10) === 0) return '∞';
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function updateClocksUI(topCol, botCol) {
+  const tc = document.getElementById('topClock');
+  const bc = document.getElementById('botClock');
+  tc.textContent = fmtTime(clocks[topCol]);
+  bc.textContent = fmtTime(clocks[botCol]);
+  tc.className = 'clock' + (gameActive && chess.turn() === topCol ? ' active-turn' : '') + (clocks[topCol] > 0 && clocks[topCol] < 20 ? ' low' : '');
+  bc.className = 'clock' + (gameActive && chess.turn() === botCol ? ' active-turn' : '') + (clocks[botCol] > 0 && clocks[botCol] < 20 ? ' low' : '');
+}
+
+function setSpeech(ava, titleHtml, text) {
+  document.getElementById('speechAva').textContent = ava;
+  document.getElementById('speechTitle').innerHTML = titleHtml;
+  document.getElementById('speechText').textContent = text;
+}
+
+function pickLine(arr, def = '') {
+  if (!arr || !arr.length) return def;
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+/* =========================================================
+   10. ОТРИСОВКА ДОСКИ И ВВОД ХОДОВ
+========================================================= */
+function buildBoardDOM() {
+  const grid = document.getElementById('boardGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 64; i++) {
+    const sq = document.createElement('div');
+    sq.className = 'sq';
+    sq.dataset.idx = i;
+    sq.addEventListener('click', () => onSquareClick(sq.dataset.sq));
+    grid.appendChild(sq);
+  }
+}
+
+function sqNameFromVisual(idx) {
+  const r = Math.floor(idx / 8);
+  const c = idx % 8;
+  const file = boardFlipped ? 7 - c : c;
+  const rank = boardFlipped ? r + 1 : 8 - r;
+  return 'abcdefgh'[file] + rank;
+}
+
+function visualCoordsFromSq(sq) {
+  const file = 'abcdefgh'.indexOf(sq[0]);
+  const rank = parseInt(sq[1], 10);
+  const col = boardFlipped ? 7 - file : file;
+  const row = boardFlipped ? rank - 1 : 8 - rank;
+  return { col, row };
+}
+
+function renderBoard() {
+  const displayChess = inAnalysisMode ? new Chess(reviewData.fens[reviewIdx]) : chess;
+  const cells = document.getElementById('boardGrid').children;
+
+  // Последний ход
+  let lastFrom = null, lastTo = null;
+  if (inAnalysisMode && reviewIdx > 0) {
+    const u = reviewData.ucis[reviewIdx - 1];
+    if (u) { lastFrom = u.slice(0, 2); lastTo = u.slice(2, 4); }
+  } else if (!inAnalysisMode && moveHistoryUci.length > 0) {
+    const u = moveHistoryUci[moveHistoryUci.length - 1];
+    lastFrom = u.slice(0, 2); lastTo = u.slice(2, 4);
+  }
+
+  // Король под шахом
+  let checkSq = null;
+  if (displayChess.in_check()) {
+    const turn = displayChess.turn();
+    for (const f of 'abcdefgh') {
+      for (let r = 1; r <= 8; r++) {
+        const p = displayChess.get(f + r);
+        if (p && p.type === 'k' && p.color === turn) checkSq = f + r;
+      }
+    }
+  }
+
+  // Бейдж классификации на целевой клетке
+  let activeBadge = null;
+  if (inAnalysisMode && reviewIdx > 0 && reviewData.classes[reviewIdx - 1]) {
+    activeBadge = { sq: lastTo, info: MOVE_TYPES[reviewData.classes[reviewIdx - 1]] };
+  } else if (!inAnalysisMode && liveBadges[moveHistoryUci.length - 1]) {
+    activeBadge = { sq: lastTo, info: liveBadges[moveHistoryUci.length - 1] };
+  }
+
+  for (let i = 0; i < 64; i++) {
+    const cell = cells[i];
+    const sq = sqNameFromVisual(i);
+    cell.dataset.sq = sq;
+    const r = Math.floor(i / 8);
+    const c = i % 8;
+    const isLight = (r + c) % 2 === 0;
+
+    cell.className = 'sq ' + (isLight ? 'light' : 'dark');
+    if (sq === lastFrom || sq === lastTo) cell.classList.add('last-move');
+    if (sq === selectedSq) cell.classList.add('selected');
+    if (sq === checkSq) cell.classList.add('in-check');
+    cell.innerHTML = '';
+
+    if (c === 0) {
+      const sp = document.createElement('span');
+      sp.className = 'coord coord-rank';
+      sp.textContent = sq[1];
+      cell.appendChild(sp);
+    }
+    if (r === 7) {
+      const sp = document.createElement('span');
+      sp.className = 'coord coord-file';
+      sp.textContent = sq[0];
+      cell.appendChild(sp);
+    }
+
+    const piece = displayChess.get(sq);
+    if (piece) {
+      const img = document.createElement('img');
+      img.className = 'piece-img';
+      img.src = PIECE_URI[piece.color + piece.type.toUpperCase()];
+      cell.appendChild(img);
+    }
+
+    if (!inAnalysisMode && legalTargets.includes(sq)) {
+      const h = document.createElement('div');
+      h.className = piece ? 'hint-ring' : 'hint-dot';
+      cell.appendChild(h);
+    }
+
+    if (activeBadge && activeBadge.sq === sq && activeBadge.info) {
+      const b = document.createElement('div');
+      b.className = 'move-badge-sq';
+      b.style.background = activeBadge.info.color;
+      b.textContent = activeBadge.info.sym;
+      b.title = activeBadge.info.name;
+      cell.appendChild(b);
+    }
+  }
+
+  renderArrows();
+  detectOpeningName();
+}
+
+function renderArrows() {
+  const svg = document.getElementById('arrowSvg');
+  svg.innerHTML = '';
+  for (const a of arrows) {
+    if (!a.from || !a.to || a.from === a.to) continue;
+    const p1 = visualCoordsFromSq(a.from);
+    const p2 = visualCoordsFromSq(a.to);
+    const x1 = p1.col * 100 + 50, y1 = p1.row * 100 + 50;
+    const x2 = p2.col * 100 + 50, y2 = p2.row * 100 + 50;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const headLen = 30;
+    const tx = x2 - Math.cos(angle) * 20;
+    const ty = y2 - Math.sin(angle) * 20;
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+    line.setAttribute('x2', tx); line.setAttribute('y2', ty);
+    line.setAttribute('stroke', a.color);
+    line.setAttribute('stroke-width', '16');
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('opacity', '0.82');
+    svg.appendChild(line);
+
+    const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    const ax1 = x2 - headLen * Math.cos(angle - Math.PI / 6);
+    const ay1 = y2 - headLen * Math.sin(angle - Math.PI / 6);
+    const ax2 = x2 - headLen * Math.cos(angle + Math.PI / 6);
+    const ay2 = y2 - headLen * Math.sin(angle + Math.PI / 6);
+    poly.setAttribute('points', `${x2},${y2} ${ax1},${ay1} ${ax2},${ay2}`);
+    poly.setAttribute('fill', a.color);
+    poly.setAttribute('opacity', '0.9');
+    svg.appendChild(poly);
+  }
+}
+
+function onSquareClick(sq) {
+  if (inAnalysisMode || !gameActive || botThinking) return;
+  if (chess.turn() !== playerColor) return;
+
+  if (selectedSq && legalTargets.includes(sq)) {
+    const piece = chess.get(selectedSq);
+    const isPromo = piece && piece.type === 'p' && (sq[1] === '8' || sq[1] === '1');
+    if (isPromo) {
+      openPromoModal(selectedSq, sq);
+      return;
+    }
+    executePlayerMove(selectedSq, sq, 'q');
+    return;
+  }
+
+  const p = chess.get(sq);
+  if (p && p.color === playerColor) {
+    selectedSq = sq;
+    legalTargets = chess.moves({ square: sq, verbose: true }).map(m => m.to);
+  } else {
+    selectedSq = null;
+    legalTargets = [];
+  }
+  renderBoard();
+}
+
+function openPromoModal(from, to) {
+  pendingPromo = { from, to };
+  const box = document.getElementById('promoChoices');
+  box.innerHTML = ['q', 'r', 'b', 'n'].map(t => `
+    <button class="promo-btn" onclick="choosePromo('${t}')">
+      <img src="${PIECE_URI[playerColor + t.toUpperCase()]}" style="width:100%;height:100%;">
+    </button>
+  `).join('');
+  document.getElementById('promoModal').classList.add('open');
+}
+
+function choosePromo(p) {
+  closeModal('promoModal');
+  if (pendingPromo) {
+    const { from, to } = pendingPromo;
+    pendingPromo = null;
+    executePlayerMove(from, to, p);
+  }
+}
+
+async function executePlayerMove(from, to, promo) {
+  const fenBefore = chess.fen();
+  const move = chess.move({ from, to, promotion: promo });
+  if (!move) return;
+
+  const uci = move.from + move.to + (move.promotion || '');
+  selectedSq = null;
+  legalTargets = [];
+  arrows = [];
+
+  moveHistoryFens.push(chess.fen());
+  moveHistoryUci.push(uci);
+  moveHistorySan.push(move.san);
+
+  playMoveSound(move);
+  renderBoard();
+  renderMoveList();
+  updatePlayerBars();
+
+  if (checkGameEnd()) return;
+
+  // В режиме тренера — мгновенная оценка хода игрока!
+  if (isCoachMode) {
+    await coachEvaluatePlayerMove(fenBefore, chess.fen(), uci, move, moveHistoryUci.length - 1);
+  }
+
+  if (gameActive && chess.turn() !== playerColor) {
+    setTimeout(makeBotMove, 380);
+  }
+}
+
+function playMoveSound(move) {
+  if (chess.in_check()) AudioFX.check();
+  else if (move.captured) AudioFX.capture();
+  else AudioFX.move();
+}
+
+/* =========================================================
+   11. ХОД БОТА (НАСТОЯЩИЙ STOCKFISH + СТИЛЬ ИГРЫ)
+========================================================= */
+async function makeBotMove() {
+  if (!gameActive || chess.game_over()) return;
+  botThinking = true;
+
+  try {
+    const fen = chess.fen();
+    const isWeak = currentBot.realElo < 1300;
+    const mpv = isWeak ? 5 : (currentBot.realElo < 1800 ? 3 : 1);
+
+    const res = await engine.evaluate(fen, {
+      depth: currentBot.depth,
+      multipv: mpv,
+      skill: currentBot.skill,
+      elo: currentBot.realElo >= 1320 && currentBot.realElo < 3000 ? currentBot.realElo : null
+    });
+
+    if (!gameActive) { botThinking = false; return; }
+
+    let chosenUci = res.bestMove;
+    const legal = chess.moves({ verbose: true });
+
+    // Имитация человеческого уровня для Сани (400) и слабых ботов поверх Stockfish MultiPV
+    if (res.lines.length > 1 && Math.random() < (currentBot.blunderRate || 0)) {
+      if (currentBot.id === 'sanya' && Math.random() < 0.35) {
+        // Саня любит случайные «гениальные» шахи или ранний выход ферзя
+        const qMoves = legal.filter(m => m.piece === 'q' || m.captured);
+        const pool = qMoves.length ? qMoves : legal;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        chosenUci = pick.from + pick.to + (pick.promotion || '');
+      } else {
+        const idx = Math.min(res.lines.length - 1, 1 + Math.floor(Math.random() * (res.lines.length - 1)));
+        chosenUci = res.lines[idx].uci;
+      }
+    } else if (currentBot.style === 'aggressive' && res.lines.length > 1) {
+      // Агрессивный бот предпочитает взятия и шахи среди топ-линий
+      const agg = res.lines.find(l => {
+        const m = legal.find(x => (x.from + x.to + (x.promotion || '')) === l.uci);
+        return m && (m.captured || m.san.includes('+'));
+      });
+      if (agg && Math.abs(agg.whiteCp - res.lines[0].whiteCp) < 90) chosenUci = agg.uci;
+    }
+
+    const from = chosenUci.slice(0, 2);
+    const to = chosenUci.slice(2, 4);
+    const promo = chosenUci[4] || 'q';
+    const move = chess.move({ from, to, promotion: promo }) || chess.move(legal[0]);
+
+    if (move) {
+      const uci = move.from + move.to + (move.promotion || '');
+      moveHistoryFens.push(chess.fen());
+      moveHistoryUci.push(uci);
+      moveHistorySan.push(move.san);
+      playMoveSound(move);
+
+      if (!isCoachMode && currentBot.lines) {
+        let line = pickLine(currentBot.lines.move);
+        if (move.captured) line = pickLine(currentBot.lines.capture, line);
+        setSpeech(currentBot.ava, currentBot.name, line);
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+
+  botThinking = false;
+  renderBoard();
+  renderMoveList();
+  updatePlayerBars();
+  checkGameEnd();
+}
+
+/* =========================================================
+   12. ЖИВОЙ ТРЕНЕР (ОЦЕНКА ХОДА В РЕАЛЬНОМ ВРЕМЕНИ)
+========================================================= */
+async function coachEvaluatePlayerMove(fenBefore, fenAfter, playedUci, moveObj, plyIdx) {
+  setSpeech(currentBot.ava, currentBot.name, 'Смотрю твой ход...');
+  const [beforeEval, afterEval] = await Promise.all([
+    engine.evaluate(fenBefore, { depth: 9, multipv: 2, skill: 20 }),
+    engine.evaluate(fenAfter, { depth: 9, multipv: 1, skill: 20 })
+  ]);
+
+  const cpAfter = afterEval.lines[0]?.whiteCp ?? 0;
+  const mateAfter = afterEval.lines[0]?.whiteMate ?? null;
+  updateEvalBar(cpAfter, mateAfter);
+
+  const cls = classifySingleMove({
+    fenBefore, fenAfter, playedUci, moveSan: moveObj.san, plyIdx,
+    sansUpToHere: moveHistorySan.slice(0, plyIdx + 1),
+    beforeEval, afterEval, side: playerColor
+  });
+
+  const info = MOVE_TYPES[cls.type];
+  liveBadges[plyIdx] = info;
+
+  if (cls.type === 'brilliant') {
+    AudioFX.brilliant();
+    showToast('💎 Блестящий ход!', 'Вот это тактика! Движок в шоке!');
+  } else if (cls.type === 'tricky') {
+    showToast('🎭 Хитрый ход!', 'Коварная ловушка — сопернику придётся попотеть!');
+  } else if (cls.type === 'blunder') {
+    AudioFX.blunder();
+    blunderStreak++;
+    if (blunderStreak === 2) showToast('💀 Тильт-алерт', 'Два зевка за партию — сделай вдох и посчитай!');
+  }
+
+  if (cls.type === 'blunder' || cls.type === 'mistake') {
+    if (currentBot.autoArrowOnBlunder && beforeEval.bestMove) {
+      arrows = [{ from: beforeEval.bestMove.slice(0,2), to: beforeEval.bestMove.slice(2,4), color: '#22c55e' }];
+    }
+  }
+
+  const badgeHtml = `<span class="class-pill" style="background:${info.color};">${info.sym} ${info.name}</span>`;
+  let advice = cls.comment;
+  if ((cls.type === 'blunder' || cls.type === 'mistake') && undoLeft > 0) {
+    advice += ' Можешь нажать «Отмена» и переходить!';
+  }
+  setSpeech(currentBot.ava, `${currentBot.name} ${badgeHtml}`, advice);
+  renderBoard();
+  renderMoveList();
+}
+
+async function askHint() {
+  if (!gameActive || botThinking || chess.turn() !== playerColor) return;
+  setSpeech('💡', 'Подсказка Stockfish', 'Считаю сильнейшее продолжение...');
+  const res = await engine.evaluate(chess.fen(), { depth: 11, multipv: 1, skill: 20 });
+  if (res.bestMove && res.bestMove.length >= 4) {
+    const f = res.bestMove.slice(0, 2), t = res.bestMove.slice(2, 4);
+    arrows = [{ from: f, to: t, color: '#22c55e' }];
+    renderArrows();
+    setSpeech('💡', 'Подсказка', `Попробуй пойти ${f.toUpperCase()} → ${t.toUpperCase()}! Зелёная стрелка уже на доске.`);
+  }
+}
+
+function undoMove() {
+  if (!gameActive || botThinking || moveHistoryUci.length === 0) return;
+  if (isCoachMode && undoLeft <= 0) {
+    showToast('🚫 Лимит отмен', 'Этот тренер больше не даёт перехаживать!');
+    return;
+  }
+  // Откатываем до хода игрока
+  let steps = (chess.turn() === playerColor && moveHistoryUci.length >= 2) ? 2 : 1;
+  while (steps-- > 0 && moveHistoryUci.length > 0) {
+    chess.undo();
+    moveHistoryFens.pop();
+    moveHistoryUci.pop();
+    moveHistorySan.pop();
+    delete liveBadges[moveHistoryUci.length];
+  }
+  if (isCoachMode) {
+    undoLeft--;
+    document.getElementById('btnUndo').textContent = `↩️ Отмена (${undoLeft})`;
+  }
+  arrows = [];
+  selectedSq = null;
+  legalTargets = [];
+  renderBoard();
+  renderMoveList();
+  setSpeech(currentBot.ava, currentBot.name, 'Окей, отмотали назад! Попробуй найти ход получше.');
+}
+
+function flipBoardView() {
+  boardFlipped = !boardFlipped;
+  updatePlayerBars();
+  renderBoard();
+}
+
+function flipTableRage() {
+  const shell = document.getElementById('boardShell');
+  const flipped = shell.classList.toggle('table-flipped');
+  if (flipped) {
+    AudioFX.blunder();
+    showToast('🤬 СТОЛ ПЕРЕВЁРНУТ!', 'Фигуры разлетелись по комнате! Нажми ещё раз, чтобы успокоиться.');
+    setSpeech('🤬', 'Режим ярости', 'ДА КАК ТАК-ТО?! (Нажми кнопку «Стол!» ещё раз, чтобы вернуть всё обратно)');
+  } else {
+    setSpeech('😌', 'Фух, отпустило', 'Доска на месте. Играем дальше спокойно!');
+  }
+}
+
+/* =========================================================
+   13. ОКОНЧАНИЕ И СОХРАНЕНИЕ ПАРТИИ
+========================================================= */
+function checkGameEnd() {
+  if (!chess.game_over()) return false;
+  let res = 'draw', reason = 'Ничья!';
+  if (chess.in_checkmate()) {
+    const winner = chess.turn() === 'w' ? 'b' : 'w';
+    res = (winner === playerColor) ? 'win' : 'loss';
+    reason = winner === playerColor ? 'Ты поставил МАТ! 👑' : 'Тебе поставили мат 💀';
+  } else if (chess.in_stalemate()) {
+    reason = 'Пат — ничья 🤝';
+  } else if (chess.in_threefold_repetition()) {
+    reason = 'Ничья: троекратное повторение 🔄';
+  } else if (chess.insufficient_material()) {
+    reason = 'Ничья: недостаточно фигур ⚖️';
+  }
+  endGame(res, reason);
+  return true;
+}
+
+function resignGame() {
+  if (!gameActive) return;
+  endGame('loss', 'Ты сдался 🏳️');
+}
+
+function finishAndAnalyze() {
+  if (moveHistorySan.length === 0) {
+    showToast('Пустая партия', 'Сделай хотя бы пару ходов перед анализом!');
+    return;
+  }
+  const rec = saveCurrentGame('draw', 'Прервано для анализа');
+  gameActive = false;
+  clearInterval(clockInterval);
+  startAnalysisForRecord(rec);
+}
+
+function endGame(result, reason) {
+  gameActive = false;
+  clearInterval(clockInterval);
+  const rec = saveCurrentGame(result, reason);
+  lastGameRecord = rec;
+
+  if (result === 'win') {
+    AudioFX.win();
+    if (currentBot.id === 'sanya') showToast('🏆 Ачивка: Гроза Сани!', 'Саня опять скажет, что мышка лагала.');
+    if (currentBot.id === 'artem') showToast('⚛️ Ачивка: Квантовый разум!', 'Ты обыграл 1500-бота Артёма!');
+  } else if (result === 'loss') {
+    AudioFX.blunder();
+  }
+
+  document.getElementById('goEmoji').textContent = result === 'win' ? '🏆' : result === 'loss' ? '💀' : '🤝';
+  document.getElementById('goTitle').textContent = result === 'win' ? 'Победа!' : result === 'loss' ? 'Поражение' : 'Ничья';
+  document.getElementById('goDesc').textContent = `${reason} • Против ${currentBot.name} (${moveHistorySan.length} полуходов). Партия сохранена в архиве!`;
+  document.getElementById('gameOverModal').classList.add('open');
+
+  if (!isCoachMode && currentBot.lines) {
+    setSpeech(currentBot.ava, currentBot.name, result === 'win' ? pickLine(currentBot.lines.loss) : pickLine(currentBot.lines.win));
+  }
+}
+
+function getArchive() {
+  try { return JSON.parse(localStorage.getItem('chess_club_games_v1') || '[]'); }
+  catch { return []; }
+}
+
+function saveCurrentGame(result, reason) {
+  const list = getArchive();
+  const rec = {
+    id: Date.now(),
+    date: new Date().toLocaleString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }),
+    opponent: currentBot.name,
+    opponentAva: currentBot.ava,
+    opponentEloText: currentBot.hiddenElo ? '??? (Скрыто)' : String(currentBot.realElo),
+    playerColor,
+    result,
+    reason,
+    fens: [...moveHistoryFens],
+    ucis: [...moveHistoryUci],
+    sans: [...moveHistorySan]
+  };
+  list.unshift(rec);
+  localStorage.setItem('chess_club_games_v1', JSON.stringify(list.slice(0, 50)));
+  renderArchive();
+  return rec;
+}
+
+function renderArchive() {
+  const list = getArchive();
+  document.getElementById('archiveCount').textContent = list.length;
+  const el = document.getElementById('archiveList');
+  if (!list.length) {
+    el.innerHTML = `<div class="bot-card" style="text-align:center; padding:30px;">Пока нет сохранённых партий. Сыграй с Саней или Артёмом! ♟️</div>`;
+    return;
+  }
+  el.innerHTML = list.map(g => {
+    const cls = g.result === 'win' ? 'res-win' : g.result === 'loss' ? 'res-loss' : 'res-draw';
+    const label = g.result === 'win' ? 'Победа' : g.result === 'loss' ? 'Поражение' : 'Ничья';
+    return `
+      <div class="archive-item">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div class="p-ava">${g.opponentAva || '🤖'}</div>
+          <div>
+            <div class="font-toon" style="font-size:18px;">Ты (${g.playerColor === 'w' ? '⚪' : '⚫'}) vs ${g.opponent}</div>
+            <div style="font-size:13px; color:var(--muted); font-weight:700;">${g.date} • ${g.sans.length} полуходов • ${g.reason}</div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="res-pill ${cls}">${label}</span>
+          <button class="btn btn-green btn-sm" onclick="openArchiveAnalysis(${g.id})">🔍 Анализ</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function clearArchive() {
+  if (!confirm('Точно удалить все сохранённые партии?')) return;
+  localStorage.removeItem('chess_club_games_v1');
+  renderArchive();
+}
+
+function openLastGameAnalysis() {
+  closeModal('gameOverModal');
+  if (lastGameRecord) startAnalysisForRecord(lastGameRecord);
+}
+
+function openArchiveAnalysis(id) {
+  const rec = getArchive().find(g => g.id === id);
+  if (rec) startAnalysisForRecord(rec);
+}
+
+/* =========================================================
+   14. ПОЛНОЦЕННЫЙ АНАЛИЗ ПАРТИИ (GAME REVIEW КАК НА CHESS.COM)
+========================================================= */
+function cpToWinPct(cp) {
+  // Стандартная сигмоида вероятности победы (0..1) для Белых
+  const clamped = Math.max(-2500, Math.min(2500, cp));
+  return 0.5 + 0.5 * (2 / (1 + Math.exp(-0.00368208 * clamped)) - 1);
+}
+
+function materialBalance(fen, side) {
+  const vals = { p:1, n:3, b:3, r:5, q:9, k:0 };
+  const g = new Chess(fen);
+  let my = 0, opp = 0;
+  for (const row of g.board()) {
+    for (const p of row) {
+      if (!p) continue;
+      if (p.color === side) my += vals[p.type];
+      else opp += vals[p.type];
+    }
+  }
+  return my - opp;
+}
+
+function classifySingleMove({ fenBefore, fenAfter, playedUci, moveSan, plyIdx, sansUpToHere, beforeEval, afterEval, side }) {
+  // 1) Проверка книги дебютов (первые 10 полуходов)
+  if (plyIdx < 10) {
+    const seq = sansUpToHere.join(' ');
+    if (OPENING_BOOK[seq]) {
+      return {
+        type: 'book',
+        comment: `Книжный ход! Это теория — «${OPENING_BOOK[seq]}». Отличное начало.`
+      };
+    }
+  }
+
+  const bestLine = beforeEval.lines[0] || { whiteCp: 0, uci: playedUci };
+  const secondLine = beforeEval.lines[1] || null;
+  const afterLine = afterEval.lines[0] || { whiteCp: 0 };
+
+  const sign = side === 'w' ? 1 : -1;
+  const bestCpForSide = bestLine.whiteCp * sign;
+  const afterCpForSide = afterLine.whiteCp * sign;
+  const secondCpForSide = secondLine ? secondLine.whiteCp * sign : bestCpForSide - 50;
+
+  const winBest = cpToWinPct(bestCpForSide);
+  const winAfter = cpToWinPct(afterCpForSide);
+  const winSecond = cpToWinPct(secondCpForSide);
+  const epLoss = Math.max(0, winBest - winAfter);
+  const isBest = playedUci === bestLine.uci || epLoss <= 0.006;
+
+  // Проверка тактики / жертвы
+  const matBefore = materialBalance(fenBefore, side);
+  const matAfter = materialBalance(fenAfter, side);
+  const gAfter = new Chess(fenAfter);
+  const toSq = playedUci.slice(2, 4);
+  const oppMoves = gAfter.moves({ verbose: true });
+  const pieceHanging = oppMoves.some(m => m.to === toSq && m.captured && m.captured !== 'p');
+  const isCheck = moveSan.includes('+');
+  const isSacrifice = (matAfter < matBefore) || pieceHanging;
+
+  // 2) Блестящий ход (!!): жертва или оставленная под боем фигура + ход среди сильнейших + позиция не проиграна и не уже +800
+  if (isSacrifice && epLoss <= 0.03 && winAfter >= 0.44 && bestCpForSide < 650 && plyIdx >= 4) {
+    return {
+      type: 'brilliant',
+      comment: `БЛЕСТЯЩЕ! ${moveSan} — смелая тактическая жертва, которая сохраняет или усиливает позицию!`
+    };
+  }
+
+  // 3) Великолепный ход (!): единственный ход с большим отрывом от 2-й линии
+  if (isBest && secondLine && (winBest - winSecond >= 0.14) && winAfter >= 0.42 && plyIdx >= 4) {
+    return {
+      type: 'great',
+      comment: `Великолепно! ${moveSan} — единственный сильный ход в этой позиции, ты нашёл его!`
+    };
+  }
+
+  // 4) Лучший ход
+  if (isBest) {
+    return {
+      type: 'best',
+      comment: `Лучший ход по оценке Stockfish (${moveSan}). Точно в цель!`
+    };
+  }
+
+  // 5) Отличный ход
+  if (epLoss <= 0.025) {
+    return {
+      type: 'excellent',
+      comment: `Отличный ход ${moveSan}! Почти так же сильно, как первая линия движка.`
+    };
+  }
+
+  // 6) Хитрый ход (Tricky — НОВИНКА Chess.com!): хороший или неточность, но с угрозой/шахом/жертвой
+  const createsThreat = isCheck || pieceHanging || moveSan.includes('x');
+  if (epLoss > 0.025 && epLoss <= 0.115 && createsThreat && plyIdx >= 4) {
+    return {
+      type: 'tricky',
+      comment: `Хитрый ход (${moveSan})! Не идеал по компу, но создаёт коварную тактическую угрозу — сопернику будет тяжело!`
+    };
+  }
+
+  // 7) Хороший ход
+  if (epLoss <= 0.055) {
+    return {
+      type: 'good',
+      comment: `Хороший рабочий ход (${moveSan}). Сильнее было ${formatUciShort(bestLine.uci)}.`
+    };
+  }
+
+  // 8) Неточность
+  if (epLoss <= 0.105) {
+    return {
+      type: 'inaccuracy',
+      comment: `Неточность (${moveSan}). Чуть уступил инициативу — лучше было ${formatUciShort(bestLine.uci)}.`
+    };
+  }
+
+  // 9) Упущенный шанс (Miss): был явный выигрыш, а игрок остался в равенстве (не проиграл, а именно упустил)
+  if (winBest >= 0.72 && winAfter >= 0.42 && epLoss >= 0.11) {
+    return {
+      type: 'miss',
+      comment: `Упущенный шанс! Можно было наказать соперника ходом ${formatUciShort(bestLine.uci)}, но позиция выровнялась.`
+    };
+  }
+
+  // 10) Ошибка
+  if (epLoss <= 0.20) {
+    return {
+      type: 'mistake',
+      comment: `Ошибка (${moveSan})! Позиция заметно ухудшилась. Стоило сыграть ${formatUciShort(bestLine.uci)}.`
+    };
+  }
+
+  // 11) Зевок
+  return {
+    type: 'blunder',
+    comment: `ЗЕВОК (${moveSan})! Оценка резко обвалилась. Спасал или выигрывал ход ${formatUciShort(bestLine.uci)}.`
+  };
+}
+
+function formatUciShort(uci) {
+  if (!uci || uci.length < 4) return '—';
+  return uci.slice(0,2).toUpperCase() + '→' + uci.slice(2,4).toUpperCase();
+}
+
+async function startAnalysisForRecord(rec, depth = 10) {
+  inAnalysisMode = true;
+  gameActive = false;
+  clearInterval(clockInterval);
+  boardFlipped = (rec.playerColor === 'b');
+  switchTab('play');
+
+  document.getElementById('modeBadge').textContent = '🔍 Анализ партии (Game Review)';
+  document.getElementById('playControls').style.display = 'none';
+  document.getElementById('analysisControls').style.display = 'flex';
+  document.getElementById('analysisBox').style.display = 'flex';
+  document.getElementById('evalWrap').classList.add('visible');
+  document.getElementById('analysisProgressWrap').style.display = 'block';
+  document.getElementById('boardShell').classList.remove('table-flipped');
+
+  reviewData = {
+    meta: rec,
+    fens: rec.fens,
+    sans: rec.sans,
+    ucis: rec.ucis,
+    evals: [],
+    classes: [],
+    bestMoves: [],
+    comments: [],
+    summary: {}
+  };
+  reviewIdx = 0;
+
+  // Отобразить игроков
+  currentBot = {
+    name: rec.opponent, ava: rec.opponentAva || '🤖',
+    hiddenElo: rec.opponentEloText.includes('???'),
+    realElo: rec.opponentEloText, styleTag: 'Архив'
+  };
+  playerColor = rec.playerColor;
+  updatePlayerBars();
+  renderBoard();
+  renderMoveList();
+
+  // Прогоняем все позиции через Stockfish
+  const total = rec.fens.length;
+  for (let i = 0; i < total; i++) {
+    const pct = Math.round(((i + 1) / total) * 100);
+    document.getElementById('analysisProgressText').textContent = `Stockfish анализирует ход ${i}/${total - 1} (${pct}%)...`;
+    document.getElementById('analysisProgressFill').style.width = pct + '%';
+
+    const ev = await engine.evaluate(rec.fens[i], { depth, multipv: 2, skill: 20 });
+    reviewData.evals.push(ev);
+  }
+
+  // Классифицируем каждый ход
+  const accW = [], accB = [];
+  const summary = {};
+  for (const k of Object.keys(MOVE_TYPES)) summary[k] = { w: 0, b: 0 };
+
+  for (let i = 0; i < rec.sans.length; i++) {
+    const side = i % 2 === 0 ? 'w' : 'b';
+    const beforeEval = reviewData.evals[i];
+    const afterEval = reviewData.evals[i + 1];
+
+    const res = classifySingleMove({
+      fenBefore: rec.fens[i],
+      fenAfter: rec.fens[i + 1],
+      playedUci: rec.ucis[i],
+      moveSan: rec.sans[i],
+      plyIdx: i,
+      sansUpToHere: rec.sans.slice(0, i + 1),
+      beforeEval, afterEval, side
+    });
+
+    reviewData.classes.push(res.type);
+    reviewData.bestMoves.push(beforeEval.bestMove || '');
+    reviewData.comments.push(res.comment);
+    summary[res.type][side]++;
+
+    // Точность хода по формуле Lichess/Chess.com
+    const sign = side === 'w' ? 1 : -1;
+    const wBest = cpToWinPct((beforeEval.lines[0]?.whiteCp ?? 0) * sign) * 100;
+    const wAfter = cpToWinPct((afterEval.lines[0]?.whiteCp ?? 0) * sign) * 100;
+    const diff = Math.max(0, wBest - wAfter);
+    const moveAcc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * diff) - 3.1669));
+    if (side === 'w') accW.push(moveAcc); else accB.push(moveAcc);
+  }
+
+  const avg = arr => arr.length ? (arr.reduce((a,b) => a+b, 0) / arr.length) : 100;
+  reviewData.accW = avg(accW);
+  reviewData.accB = avg(accB);
+  reviewData.eloW = Math.round(350 + reviewData.accW * 22);
+  reviewData.eloB = Math.round(350 + reviewData.accB * 22);
+  reviewData.summary = summary;
+
+  document.getElementById('analysisProgressWrap').style.display = 'none';
+  document.getElementById('accWhite').textContent = reviewData.accW.toFixed(1) + '%';
+  document.getElementById('accBlack').textContent = reviewData.accB.toFixed(1) + '%';
+  document.getElementById('eloWhite').textContent = `ЭЛО игры: ~${reviewData.eloW}`;
+  document.getElementById('eloBlack').textContent = `ЭЛО игры: ~${reviewData.eloB}`;
+
+  renderSummaryTable();
+  drawEvalChart();
+  stepAnalysis(reviewData.fens.length > 1 ? 1 : 0);
+  AudioFX.brilliant();
+}
+
+function reanalyzeDeep() {
+  if (reviewData?.meta) startAnalysisForRecord(reviewData.meta, 13);
+}
+
+function stepAnalysis(idx) {
+  if (!reviewData) return;
+  reviewIdx = Math.max(0, Math.min(reviewData.fens.length - 1, idx));
+
+  // Обновить шкалу оценки
+  const ev = reviewData.evals[reviewIdx]?.lines[0] || { whiteCp: 0, whiteMate: null };
+  updateEvalBar(ev.whiteCp, ev.whiteMate);
+
+  // Стрелка лучшего хода и сделанного хода
+  arrows = [];
+  if (reviewIdx > 0) {
+    const clsKey = reviewData.classes[reviewIdx - 1];
+    const info = MOVE_TYPES[clsKey];
+    const played = reviewData.ucis[reviewIdx - 1];
+    const best = reviewData.bestMoves[reviewIdx - 1];
+    if (best && best !== played && ['inaccuracy','mistake','miss','blunder','good','tricky'].includes(clsKey)) {
+      arrows.push({ from: best.slice(0,2), to: best.slice(2,4), color: '#22c55e' });
+    }
+    if (played) {
+      arrows.push({ from: played.slice(0,2), to: played.slice(2,4), color: info.color });
+    }
+    const badgeHtml = `<span class="class-pill" style="background:${info.color};">${info.sym} ${info.name}</span>`;
+    setSpeech('🧑‍🏫', `Ход ${Math.ceil(reviewIdx/2)}${reviewIdx % 2 ? '.' : '...'} ${reviewData.sans[reviewIdx - 1]} ${badgeHtml}`, reviewData.comments[reviewIdx - 1]);
+  } else {
+    setSpeech('🔍', 'Начало партии', 'Листай ходы кнопками ◀ ▶ или стрелками на клавиатуре!');
+  }
+
+  renderBoard();
+  renderMoveList();
+  drawEvalChart();
+}
+
+function updateEvalBar(whiteCp, whiteMate) {
+  let pctWhite = cpToWinPct(whiteCp) * 100;
+  if (whiteMate !== null && whiteMate !== undefined) {
+    pctWhite = whiteMate > 0 ? 100 : 0;
+  }
+  pctWhite = Math.max(4, Math.min(96, pctWhite));
+
+  // Если доска перевёрнута — шкалу всё равно держим классической (белые снизу) или переворачиваем
+  const blackHeight = 100 - pctWhite;
+  document.getElementById('evalBlack').style.height = blackHeight + '%';
+
+  let label = '0.0';
+  if (whiteMate !== null && whiteMate !== undefined) {
+    label = (whiteMate > 0 ? '+M' : '-M') + Math.abs(whiteMate);
+  } else {
+    const pawns = (whiteCp / 100).toFixed(1);
+    label = whiteCp > 0 ? '+' + pawns : pawns;
+  }
+
+  if (whiteCp >= 0) {
+    document.getElementById('evalBottom').textContent = label;
+    document.getElementById('evalTop').textContent = '';
+  } else {
+    document.getElementById('evalTop').textContent = label;
+    document.getElementById('evalBottom').textContent = '';
+  }
+}
+
+function renderSummaryTable() {
+  const el = document.getElementById('summaryTable');
+  const rows = Object.values(MOVE_TYPES).map(t => {
+    const c = reviewData.summary[t.key] || { w: 0, b: 0 };
+    return `
+      <div class="sum-row">
+        <div class="sum-label">
+          <span class="sum-icon" style="background:${t.color};">${t.sym}</span>
+          <span>${t.name}</span>
+        </div>
+        <div style="text-align:center; color:#f5f3ef;">${c.w}</div>
+        <div style="text-align:center; color:#b5afa6;">${c.b}</div>
+      </div>
+    `;
+  }).join('');
+  el.innerHTML = `<div class="sum-row" style="color:var(--muted); font-size:12px;"><div>Категория</div><div style="text-align:center;">⚪</div><div style="text-align:center;">⚫</div></div>` + rows;
+}
+
+function drawEvalChart() {
+  const canvas = document.getElementById('evalChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!reviewData || !reviewData.evals.length) return;
+
+  // Фон
+  ctx.fillStyle = '#262421';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+
+  const n = reviewData.evals.length;
+  const xAt = i => n > 1 ? (i / (n - 1)) * (W - 12) + 6 : W / 2;
+  const yAt = ev => {
+    const cp = ev?.lines[0]?.whiteCp ?? 0;
+    const p = cpToWinPct(cp);
+    return H - (p * (H - 8) + 4);
+  };
+
+  // Заливка белых
+  ctx.beginPath();
+  ctx.moveTo(xAt(0), H);
+  for (let i = 0; i < n; i++) ctx.lineTo(xAt(i), yAt(reviewData.evals[i]));
+  ctx.lineTo(xAt(n - 1), H);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(245, 243, 239, 0.72)';
+  ctx.fill();
+
+  // Текущая позиция
+  const cx = xAt(reviewIdx);
+  ctx.strokeStyle = '#81b64c';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+
+  canvas.onclick = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / rect.width;
+    stepAnalysis(Math.round(rx * (n - 1)));
+  };
+}
+
+/* =========================================================
+   15. СПИСОК ХОДОВ И ДЕБЮТ
+========================================================= */
+function renderMoveList() {
+  const box = document.getElementById('movesBox');
+  const sans = inAnalysisMode ? reviewData.sans : moveHistorySan;
+  if (!sans.length) {
+    box.innerHTML = `<div style="color:var(--muted); text-align:center; padding-top:70px; font-weight:700;">Ходы появятся здесь ♟️</div>`;
+    return;
+  }
+
+  let html = '';
+  for (let i = 0; i < sans.length; i += 2) {
+    const mNum = Math.floor(i / 2) + 1;
+    html += `<div class="move-row"><div class="move-num">${mNum}.</div>`;
+    for (let j = 0; j < 2; j++) {
+      const ply = i + j;
+      if (ply < sans.length) {
+        const isAct = inAnalysisMode ? (reviewIdx === ply + 1) : (ply === sans.length - 1);
+        let tag = '';
+        const clsKey = inAnalysisMode ? reviewData.classes[ply] : liveBadges[ply]?.key;
+        if (clsKey && MOVE_TYPES[clsKey]) {
+          const t = MOVE_TYPES[clsKey];
+          tag = `<span class="mini-tag" style="background:${t.color};">${t.sym}</span>`;
+        }
+        const onclick = inAnalysisMode ? `onclick="stepAnalysis(${ply + 1})"` : '';
+        html += `<div class="move-cell ${isAct ? 'active' : ''}" ${onclick}><span>${sans[ply]}</span>${tag}</div>`;
+      } else {
+        html += `<div></div>`;
+      }
+    }
+    html += `</div>`;
+  }
+  box.innerHTML = html;
+  if (!inAnalysisMode) box.scrollTop = box.scrollHeight;
+}
+
+function detectOpeningName() {
+  const sans = inAnalysisMode ? reviewData.sans.slice(0, reviewIdx) : moveHistorySan;
+  let found = 'Свободная игра';
+  if (sans.length === 0) found = 'Начальная позиция';
+  for (let k = Math.min(sans.length, 10); k >= 1; k--) {
+    const seq = sans.slice(0, k).join(' ');
+    if (OPENING_BOOK[seq]) { found = '📖 ' + OPENING_BOOK[seq]; break; }
+  }
+  document.getElementById('openingLabel').textContent = found;
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+initApp();
+</script>
+</body>
+</html>
